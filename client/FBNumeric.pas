@@ -230,11 +230,14 @@ begin
   end;
 end;
 
+{Note: 10.0 and not 10. With an integer literal the Delphi 64 bit compiler selects the
+ Single overload of IntPower, and the result is good for about seven digits only.}
+
 function NumericToDouble(aValue: Int64; aScale: integer): double;
 var rValue: extended;
 begin
   rValue := aValue;
-  Result := rValue * IntPower(10,aScale);
+  Result := rValue * IntPower(10.0,aScale);
 end;
 
 function SafeSmallInt(aValue: Int64): Smallint;
@@ -317,7 +320,8 @@ function NumericDivide(x, y: IFBNumeric): IFBNumeric;
 var z: double;
 begin
   {Compute actual value as a double}
-  z := (x.getRawValue / y.getRawValue) * IntPower(10, x.getScale - y.getScale);
+  {10.0 and not 10: see NumericToDouble}
+  z := (x.getRawValue / y.getRawValue) * IntPower(10.0, x.getScale - y.getScale);
   {Return numeric at original no. of decimal places of numerator}
   Result := DoubleTONumeric(z).AdjustScaleTo(x.getScale);
 end;
@@ -458,13 +462,48 @@ begin
   FScale := -4;
 end;
 
+{The digits are accumulated in an Int64. BCDToInteger returns 32 bits only. A value
+ that does not fit into an Int64 raises an exception.}
 constructor TFBNumeric.CreateFromBCD(aValue: TBCD);
-var ScaledBCD: TBCD;
+
+  function Digit(index: integer): integer;
+  begin
+    if odd(index) then
+      Result := aValue.Fraction[index div 2] and $0f
+    else
+      Result := aValue.Fraction[index div 2] shr 4;
+  end;
+
+const
+  SafeDigits = 18; {passen immer in Int64}
+var i: integer;
+    count: integer;
 begin
   inherited Create;
-  FScale := -BCDScale(aValue);
-  BCDMultiply(aValue,Power(10,-FScale),ScaledBCD);
-  FValue := BCDToInteger(ScaledBCD,true);
+  FScale := -(aValue.SignSpecialPlaces and $3f);
+  count := aValue.Precision;
+  {drop trailing zeroes from the decimal places when space is needed}
+  while (count > SafeDigits) and (FScale < 0) and (Digit(count-1) = 0) do
+  begin
+    Dec(count);
+    Inc(FScale);
+  end;
+
+  {accumulate as a negative number as this includes Low(Int64)}
+  FValue := 0;
+  for i := 0 to count - 1 do
+  begin
+    if FValue < (Low(Int64) + Digit(i)) div 10 then
+      IBError(ibxeBCDOverflow,[BcdToStr(aValue)]);
+    FValue := FValue * 10 - Digit(i);
+  end;
+
+  if (aValue.SignSpecialPlaces and $80) = 0 then
+  begin
+    if FValue = Low(Int64) then
+      IBError(ibxeBCDOverflow,[BcdToStr(aValue)]);
+    FValue := -FValue;
+  end;
 end;
 
 function TFBNumeric.getRawValue: Int64;
