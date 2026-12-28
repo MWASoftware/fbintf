@@ -311,7 +311,7 @@ begin
 end;
 
 function TParamBlockItem.getAsString: AnsiString;
-var len: byte;
+var len: integer; {dtString2 has a two byte length}
 begin
   Result := '';
 
@@ -546,25 +546,22 @@ end;
 
 { TParamBlock }
 
+{Each item keeps its offset from the start of the buffer. The pointers cannot be
+ rebuilt from the item lengths: UpdateRequestItemSize has already changed the length
+ of the resized item, and MoveBy moves the following items afterwards.}
 procedure TParamBlock.AdjustBuffer;
-var P: PByte;
+var offsets: array of integer;
     i: integer;
-    headerLen: integer;
 begin
   if FDataLength > FBufferSize then
   begin
-    if Length(FItems) > 0 then
-      headerLen := FItems[0]^.FBufPtr - FBuffer
-    else
-      headerLen := 0;
+    SetLength(offsets,Length(FItems));
+    for i := 0 to Length(FItems) - 1 do
+      offsets[i] := FItems[i]^.FBufPtr - FBuffer;
     FBufferSize := 2*FDataLength;
     ReallocMem(FBuffer,FBufferSize);
-    P := FBuffer + headerLen;
     for i := 0 to Length(FItems) - 1 do
-    begin
-      FItems[i]^.FBufPtr := P;
-      Inc(P,FItems[i]^.FBuflength);
-    end;
+      FItems[i]^.FBufPtr := FBuffer + offsets[i];
   end;
 end;
 
