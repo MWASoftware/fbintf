@@ -138,6 +138,7 @@ type
      procedure Changed; virtual;
      procedure Changing; virtual;
      procedure InternalSetAsString(Value: AnsiString); virtual;
+     procedure SetAsBcdOfFieldType(aValue: tBCD);
      function SQLData: PByte; virtual; abstract;
      function GetDataLength: cardinal; virtual; abstract;
      function GetCodePage: TSystemCodePage; virtual; abstract;
@@ -2170,6 +2171,49 @@ begin
   Changed;
 end;
 
+{Sets a BCD value using the field's own type. INT128 and DECFLOAT are written directly
+ from the BCD, as an IFBNumeric is limited to the range of an Int64.}
+procedure TSQLDataItem.SetAsBcdOfFieldType(aValue: tBCD);
+var FieldType: cardinal;
+begin
+  CheckActive;
+  if CanChangeMetaData then
+    FieldType := getColMetadata.GetSQLType
+  else
+    FieldType := GetSQLType;
+
+  case FieldType of
+  SQL_DEC16,
+  SQL_DEC34,
+  SQL_INT128:
+    {handled below};
+  else
+    begin
+      SetAsNumeric(BCDToNumeric(aValue));
+      Exit;
+    end;
+  end;
+
+  Changing;
+  if IsNullable then
+    IsNull := False;
+
+  if CanChangeMetaData then
+  begin
+    {Restore original values}
+    SQLType := FieldType;
+    Scale := getColMetadata.getScale;
+    SetDataLength(getColMetadata.GetSize);
+  end;
+
+  with FFirebirdClientAPI do
+  if FieldType = SQL_INT128 then
+    StrToInt128(Scale,AnsiString(BcdToStr(aValue)),SQLData)
+  else
+    SQLDecFloatEncode(aValue,FieldType,SQLData);
+  Changed;
+end;
+
 procedure TSQLDataItem.SetAsBcd(aValue: tBCD);
 begin
   CheckActive;
@@ -2179,7 +2223,7 @@ begin
 
   if not CanChangeMetaData then
   begin
-    SetAsNumeric(BCDToNumeric(aValue));
+    SetAsBcdOfFieldType(aValue);
     Exit;
   end;
 
@@ -2519,7 +2563,7 @@ begin
   SQL_DEC34,
   SQL_INT128:
     if TryStrToBCD(Value,BCDValue) then
-      SetAsNumeric(BCDToNumeric(BCDValue))
+      SetAsBcdOfFieldType(BCDValue)
     else
       DoSetString;
 
