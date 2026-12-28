@@ -671,12 +671,17 @@ end;
 function TParamBlock.Add(ParamType: byte): PParamBlockItemData;
 begin
   new(Result);
-  Result^.FBufPtr := FBuffer + FDataLength;
   Result^.FBufLength := 1;
-  Result^.FBufPtr^ := ParamType;
   Result^.FDataType := dtnone; {default}
   Inc(FDataLength,1);
+  {Grow the buffer first and only then locate and write the new item.
+   Otherwise, when the buffer is exactly full, the item type is written one
+   byte past the end of the buffer and the new item keeps a pointer into the
+   old buffer after ReallocMem in AdjustBuffer: its type and everything
+   written to it afterwards is missing from the parameter block.}
   AdjustBuffer;
+  Result^.FBufPtr := FBuffer + FDataLength - 1;
+  Result^.FBufPtr^ := ParamType;
   SetLength(FItems,Length(FItems)+1);
   FItems[Length(FItems) - 1 ] := Result;
 end;
