@@ -1423,7 +1423,8 @@ begin
       FSQLStatementType := TIBSQLStatementTypes(FStatementIntf.getType(StatusIntf));
       Check4DataBaseError(ConnectionCodePage);
 
-      if FSQLStatementType = SQLSelect then
+      {SELECT ... FOR UPDATE also needs the cursor name for WHERE CURRENT OF}
+      if FSQLStatementType in [SQLSelect, SQLSelectForUpdate] then
       begin
         FStatementIntf.setCursorName(StatusIntf,PAnsiChar(FCursor));
         Check4DataBaseError(ConnectionCodePage);
@@ -1675,7 +1676,9 @@ end;
 
 procedure TFB30Statement.InternalClose(Force: boolean);
 begin
-  if (FStatementIntf <> nil) and (SQLStatementType = SQLSelect) and FOpen then
+  {No check for SQLSelect: SELECT ... FOR UPDATE opens a cursor too. FOpen is only true
+   when there is an open cursor.}
+  if (FStatementIntf <> nil) and FOpen then
   try
     with FFirebird30ClientAPI do
     begin
@@ -1906,6 +1909,7 @@ end;
 procedure TFB30Statement.AddToBatch;
 var BatchPB: TXPBParameterBlock;
     inMetadata: FirebirdOOAPI.IMessageMetadata;
+    BufferSize: Int64;
 
 const SixteenMB = 16 * 1024 * 1024;
       MB256 = 256* 1024 *1024;
@@ -1929,12 +1933,14 @@ begin
             FBatchBufferSize := MB256
           else
           begin
-            FBatchBufferSize := FBatchRowLimit * inMetadata.getAlignedLength(StatusIntf);
+            {check the limit before assigning to the integer field}
+            BufferSize := Int64(FBatchRowLimit) * inMetadata.getAlignedLength(StatusIntf);
             Check4DataBaseError(ConnectionCodePage);
-            if FBatchBufferSize < SixteenMB then
-              FBatchBufferSize := SixteenMB;
-            if FBatchBufferSize > MB256 {assumed limit} then
-              IBError(ibxeBatchBufferSizeTooBig,[FBatchBufferSize]);
+            if BufferSize < SixteenMB then
+              BufferSize := SixteenMB;
+            if BufferSize > MB256 {assumed limit} then
+              IBError(ibxeBatchBufferSizeTooBig,[BufferSize]);
+            FBatchBufferSize := integer(BufferSize);
           end;
           BatchPB.insertInt(FirebirdOOAPI.IBatchImpl.TAG_RECORD_COUNTS,1);
           BatchPB.insertInt(FirebirdOOAPI.IBatchImpl.TAG_BUFFER_BYTES_SIZE,FBatchBufferSize);
