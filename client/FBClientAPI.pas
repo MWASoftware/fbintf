@@ -322,11 +322,6 @@ begin
   FIBLibrary := NilHandle;
   FFirebirdAPI := GetFirebird3API;
   FRequestedLibName := aLibPathName;
-  if aLibPathName <> '' then
-  begin
-    SetLength(FLibraryList,Length(FLibraryList)+1);
-    FLibraryList[Length(FLibraryList)-1] := self;
-  end;
   if FFirebirdAPI <> nil then
   begin
     {First try Firebird 3}
@@ -349,6 +344,14 @@ begin
     end;
   end;
   {Note: FFirebirdAPI will be set to nil if the Firebird API fails to load}
+
+  {Only remember the library once it has been loaded. Otherwise, GetFBLibrary returns
+   the failed instance for this path until the program terminates.}
+  if (aLibPathName <> '') and (FFirebirdAPI <> nil) then
+  begin
+    SetLength(FLibraryList,Length(FLibraryList)+1);
+    FLibraryList[Length(FLibraryList)-1] := self;
+  end;
 end;
 
 destructor TFBLibrary.Destroy;
