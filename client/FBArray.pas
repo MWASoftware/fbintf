@@ -111,6 +111,10 @@ type
    function GetDType(SQLType: cardinal): UChar;
   protected
    FArrayDesc: TISC_ARRAY_DESC;
+   {The full names. FArrayDesc is limited to 32 characters, while Firebird 4 and
+    later allow longer names. Empty if only FArrayDesc has been set.}
+   FTableName: AnsiString;
+   FColumnName: AnsiString;
    FCharSetID: integer;
    FAttachment: IAttachment;
    procedure LoadMetaData(aAttachment: IAttachment; aTransaction: ITransaction;
@@ -583,13 +587,15 @@ var i: integer;
 begin
   inherited Create;
   FAttachment := aAttachment;
+  FTableName := tableName;
+  FColumnName := columnName;
   with FArrayDesc do
   begin
     array_desc_dtype := GetDType(SQLType);
     array_desc_scale := Scale;
     array_desc_length := UShort(size);
-    StrPLCopy(array_desc_field_name,columnName,sizeof(array_desc_field_name));
-    StrPLCopy(array_desc_relation_name,tableName,sizeof(array_desc_relation_name));
+    StrPLCopy(array_desc_field_name,columnName,sizeof(array_desc_field_name) - 1);
+    StrPLCopy(array_desc_relation_name,tableName,sizeof(array_desc_relation_name) - 1);
     array_desc_dimensions := dimensions;
     array_desc_flags := 0;
     FCharSetID := charSetID;
@@ -662,6 +668,11 @@ end;
 
 function TFBArrayMetaData.GetTableName: AnsiString;
 begin
+  if FTableName <> '' then
+  begin
+    Result := AnsiString(trim(string(FTableName)));
+    Exit;
+  end;
   with FArrayDesc do
    SetString(Result,PAnsiChar(@array_desc_relation_name),sizeof(array_desc_relation_name));
   Result := trim(Result);
@@ -669,6 +680,11 @@ end;
 
 function TFBArrayMetaData.GetColumnName: AnsiString;
 begin
+  if FColumnName <> '' then
+  begin
+    Result := AnsiString(trim(string(FColumnName)));
+    Exit;
+  end;
   with FArrayDesc do
     SetString(Result,PAnsiChar(@FArrayDesc.array_desc_field_name),sizeof(array_desc_field_name));
   Result := trim(Result);
