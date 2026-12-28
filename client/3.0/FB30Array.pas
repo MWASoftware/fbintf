@@ -114,6 +114,19 @@ const
 
 procedure TFB30ArrayMetaData.LoadMetaData(aAttachment: IAttachment;
   aTransaction: ITransaction; relationName, columnName: AnsiString);
+
+  {copies no more characters than fit into the field}
+  procedure CopyName(const aName: AnsiString; var aField; aFieldSize: integer);
+  var len: integer;
+  begin
+    FillChar(aField,aFieldSize,' ');
+    len := Length(aName);
+    if len > aFieldSize then
+      len := aFieldSize;
+    if len > 0 then
+      Move(aName[1],aField,len);
+  end;
+
 var stmt: IStatement;
     CharWidth: integer;
 begin
@@ -131,10 +144,10 @@ begin
     with OpenCursor do
     if FetchNext then
     begin
-      FillChar(FArrayDesc.array_desc_field_name,sizeof(FArrayDesc.array_desc_field_name),' ');
-      FillChar(FArrayDesc.array_desc_relation_name,sizeof(FArrayDesc.array_desc_relation_name),' ');
-      Move(columnName[1],FArrayDesc.array_desc_field_name,Length(columnName));
-      Move(relationName[1],FArrayDesc.array_desc_relation_name,length(relationName));
+      FTableName := RelationName;
+      FColumnName := ColumnName;
+      CopyName(ColumnName,FArrayDesc.array_desc_field_name,sizeof(FArrayDesc.array_desc_field_name));
+      CopyName(RelationName,FArrayDesc.array_desc_relation_name,sizeof(FArrayDesc.array_desc_relation_name));
       FArrayDesc.array_desc_length := Data[0].AsInteger;
       FArrayDesc.array_desc_scale := Data[1].AsInteger;
       FArrayDesc.array_desc_dtype := Data[2].AsInteger;
@@ -215,8 +228,9 @@ begin
         SDLItem.addShortInteger(array_desc_length);
     end;
 
-    FSDL.Add(isc_sdl_relation).SetAsString(array_desc_relation_name);
-    FSDL.Add(isc_sdl_field).SetAsString(array_desc_field_name);
+    {the full names and not those truncated to 32 characters in the descriptor}
+    FSDL.Add(isc_sdl_relation).SetAsString(GetTableName);
+    FSDL.Add(isc_sdl_field).SetAsString(GetColumnName);
 
     for i := 0 to array_desc_dimensions - 1 do
     begin
