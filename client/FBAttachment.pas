@@ -563,6 +563,16 @@ begin
 
     sqltIdentifierInDoubleQuotes:
       Result := Result + '"' + TokenText + '"';
+
+    {comments are kept as comments, as in TSQLParamProcessor.DoExecute}
+    sqltComment:
+      Result := Result + '/*' + TokenText + '*/';
+
+    sqltCommentLine:
+      Result := Result + '--' + TokenText + LineEnding;
+
+    sqltEOF:
+      {nothing to add};
     else
       Result := Result + TokenText;
     end;
@@ -1031,15 +1041,16 @@ var CreateParams: AnsiString;
 begin
   CreateParams := '';
 
+  {user name, password and path are string literals: double any single quotes}
   if aDPB <> nil then
   begin
     DPBItem :=  aDPB.Find(isc_dpb_user_name);
     if DPBItem <> nil then
-      CreateParams := CreateParams + ' USER ''' + DPBItem.AsString + '''';
+      CreateParams := CreateParams + ' USER ''' + SQLSafeString(DPBItem.AsString) + '''';
 
     DPBItem :=  aDPB.Find(isc_dpb_password);
     if DPBItem <> nil then
-      CreateParams := CreateParams + ' Password ''' + DPBItem.AsString + '''';
+      CreateParams := CreateParams + ' Password ''' + SQLSafeString(DPBItem.AsString) + '''';
 
     DPBItem :=  aDPB.Find(isc_dpb_page_size);
     if DPBItem <> nil then
@@ -1054,7 +1065,7 @@ begin
       FSQLDialect := DPBItem.AsInteger;
   end;
 
-  Result := 'CREATE DATABASE ''' + DatabaseName + ''' ' + CreateParams; {do not localize}
+  Result := 'CREATE DATABASE ''' + SQLSafeString(DatabaseName) + ''' ' + CreateParams; {do not localize}
 end;
 
 procedure TFBAttachment.EndAllTransactions;
@@ -1142,7 +1153,7 @@ begin
       vtCurrency:
         SQLParams[i].AsDouble := params[i].VCurrency^;
       vtString     :
-        SQLParams[i].AsString := strpas(PChar(params[i].VString));
+        SQLParams[i].AsString := AnsiString(params[i].VString^); {VString points to a ShortString}
       vtPChar      :
         SQLParams[i].AsString := strpas(params[i].VPChar);
       vtAnsiString :
