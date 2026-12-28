@@ -682,24 +682,35 @@ var DecFloat16: IDecFloat16;
     exp: integer;
     buffer: array [1..34] of byte;
 
+    function BCDDigit(index: integer): byte;
+    begin
+      if odd(index) then
+        Result := aValue.Fraction[index div 2] and $0f
+      else
+        Result := (aValue.Fraction[index div 2] and $f0) shr 4;
+    end;
+
+    {Count the significant digits: under Delphi, BCDPrecision returns the number of
+     digits before the decimal point only. Leading zeroes are skipped and, when
+     space is needed, trailing zeroes are dropped from the decimal places.}
     procedure UnpackBuffer(width: integer);
-    var i,j: integer;
+    var i: integer;
+        first, last: integer;
     begin
       Fillchar(buffer,sizeof(buffer),0);
-      if BCDPrecision(aValue) > width then
-        IBError(ibxeBCDTooBig,[BCDPrecision(aValue),width]);
-      j := 1 + (width - aValue.Precision);
-      for i := 0 to (aValue.Precision - 1) div 2 do
-      if j <= width then
+      first := 0;
+      last := aValue.Precision - 1;
+      while (first <= last) and (BCDDigit(first) = 0) do
+        Inc(first);
+      while (last - first + 1 > width) and (exp < 0) and (BCDDigit(last) = 0) do
       begin
-          buffer[j] := (aValue.Fraction[i] and $f0) shr 4;
-          Inc(j);
-          if j <= width then
-          begin
-            buffer[j] := (aValue.Fraction[i] and $0f);
-            Inc(j);
-          end;
+        Dec(last);
+        Inc(exp);
       end;
+      if last - first + 1 > width then
+        IBError(ibxeBCDTooBig,[last - first + 1,width]);
+      for i := first to last do
+        buffer[width - (last - i)] := BCDDigit(i);
       {writeln('Precision = ',aValue.Precision,' Places = ',aValue.SignSpecialPlaces and $2f);
       write('BCD Buffer = ');
       for i := 1 to 34 do
@@ -744,31 +755,86 @@ var DecFloat16: IDecFloat16;
     exp: integer;
     buffer: array [1..38] of byte;
 
+  {A TBCD has 0 to 63 decimal places and no positive exponent. Hence, a positive
+   exponent is expanded to trailing zeroes and a small one to leading zeroes. A value
+   that does not fit into a TBCD raises an exception.}
   procedure packbuffer(buflen: integer);
+  const
+    MaxBCDDigits    = 64;
+    MaxBCDPlaces    = 63;
+    SpecialExponent = $78000000; {Infinity and NaN}
   var i,j: integer;
+      first, last: integer;
+      digits: integer;
+      leading: integer;
+
+    procedure Overflow;
+    var s: string;
+        k: integer;
+    begin
+      if exp >= SpecialExponent then
+        s := 'NaN/Infinity'
+      else
+      begin
+        s := '';
+        if sign <> 0 then
+          s := '-';
+        for k := first to last do
+          s := s + IntToStr(buffer[k] and $0f);
+        s := s + 'E' + IntToStr(exp);
+      end;
+      IBError(ibxeBCDOverflow,[s]);
+    end;
+
   begin
 {    write('Decode: BCD Buffer = ');
     for i := 1 to 34 do
       write(buffer[i],' ');
     writeln; }
     {pack buffer}
-    i := 1;
-    while (i <= buflen) and (buffer[i] = 0) do  {skip leading zeroes}
-      inc(i);
+    first := 1;
+    last := buflen;
+    if exp >= SpecialExponent then
+      Overflow;
 
-    j := 0;
-    Result.Precision := 0;
-    while i <= buflen do
+    while (first <= last) and (buffer[first] = 0) do  {skip leading zeroes}
+      inc(first);
+
+    if first > last then {zero}
     begin
-      inc(Result.Precision);
-      if odd(Result.Precision) then
-        Result.Fraction[j] := (buffer[i] and $0f) shl 4
+      exp := 0;
+      Exit;
+    end;
+
+    while (exp < -MaxBCDPlaces) and (buffer[last] = 0) do {drop trailing zeroes}
+    begin
+      dec(last);
+      inc(exp);
+    end;
+
+    digits := last - first + 1;
+    leading := 0;
+    if -exp > digits then
+      leading := -exp - digits; {zeroes between decimal point and first digit}
+
+    if (exp < -MaxBCDPlaces) or (digits + exp > MaxBCDDigits) then
+      Overflow;
+
+    {Result.Fraction has already been filled with zeroes}
+    for i := first to last do
+    begin
+      j := leading + i - first;
+      if odd(j) then
+        Result.Fraction[j div 2] := Result.Fraction[j div 2] or (buffer[i] and $0f)
       else
-      begin
-        Result.Fraction[j] := Result.Fraction[j] or (buffer[i] and $0f);
-        Inc(j);
-      end;
-      inc(i);
+        Result.Fraction[j div 2] := (buffer[i] and $0f) shl 4;
+    end;
+
+    Result.Precision := leading + digits;
+    if exp > 0 then
+    begin
+      Result.Precision := Result.Precision + exp;
+      exp := 0;
     end;
   end;
 
@@ -825,23 +891,25 @@ begin
   {$IFEND}
   {$IFEND}
   index := Pos(DecimalSeparator,aValue);
+  {an integer value also has to be aligned with the field scale}
+  dp := 0;
   if index > 0 then
   begin
     dp := Length(aValue) - index; {Number of decimal places}
     system.Delete(aValue,index,1);{remove decimal separator}
-    if dp > -scale then
-    begin
-      {Truncate to remove any dp greater than field scale}
-      TruncateBy :=  dp + scale;
-      system.Delete(aValue,Length(aValue) - TruncateBy +1,TruncateBy);
-    end
-    else
-    while dp < -scale do
-    {Add trailing zeroes to align with field scale}
-    begin
-      aValue := aValue + '0';
-      Inc(dp);
-    end;
+  end;
+  if dp > -scale then
+  begin
+    {Truncate to remove any dp greater than field scale}
+    TruncateBy :=  dp + scale;
+    system.Delete(aValue,Length(aValue) - TruncateBy +1,TruncateBy);
+  end
+  else
+  while dp < -scale do
+  {Add trailing zeroes to align with field scale}
+  begin
+    aValue := aValue + '0';
+    Inc(dp);
   end;
   {Note 'fromstring' is independent of the actual field scale. Thus we can
    set a scale of zero provided the number of "decimal places" in the string
