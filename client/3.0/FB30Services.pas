@@ -50,7 +50,6 @@ type
     FServiceIntf: FirebirdOOAPI.IService;
     FFirebird30ClientAPI: TFB30ClientAPI;
     procedure CheckActive;
-    procedure CheckInactive;
   protected
     procedure InternalAttach(ConnectString: AnsiString); override;
   public
@@ -75,12 +74,6 @@ procedure TFB30ServiceManager.CheckActive;
 begin
   if FServiceIntf = nil then
     IBError(ibxeServiceActive, [nil]);
-end;
-
-procedure TFB30ServiceManager.CheckInactive;
-begin
-  if FServiceIntf <> nil then
-    IBError(ibxeServiceInActive, [nil]);
 end;
 
 procedure TFB30ServiceManager.InternalAttach(ConnectString: AnsiString);

@@ -571,7 +571,9 @@ end;
 
 function TFB25ClientAPI.IsEmbeddedServer: boolean;
 begin
+{$IF not defined(UNIX) and not defined(WINDOWS)}
   Result := false;
+{$IFEND}
 {$IFDEF UNIX}
   Result := Pos('libfbembed',FFBLibrary.GetLibraryName) = 1;
 {$ENDIF}
@@ -616,6 +618,7 @@ function TFB25ClientAPI.SQLDecodeDate(bufptr: PByte): TDateTime;
 var
   tm_date: TCTimeStructure;
 begin
+  Result := 0;
   isc_decode_sql_date(PISC_DATE(bufptr), @tm_date);
   try
     result := EncodeDate(Word(tm_date.tm_year + 1900), Word(tm_date.tm_mon + 1),
@@ -652,6 +655,7 @@ var
   tm_date: TCTimeStructure;
   DMs: cardinal; {DMs = decimilliseconds}
 begin
+  Result := 0;
   isc_decode_sql_time(PISC_TIME(bufptr), @tm_date);
   try
     DMs :=  PISC_TIME(bufptr)^ mod 10000;
@@ -667,7 +671,7 @@ end;
 procedure TFB25ClientAPI.SQLEncodeDateTime(aDateTime: TDateTime; bufptr: PByte);
 var
   tm_date: TCTimeStructure;
-  Yr, Mn, Dy, Hr, Mt, S, Ms: Word;
+  Yr, Mn, Dy, Hr, Mt, S: Word;
   DMs: cardinal;
 begin
   DecodeDate(aDateTime, Yr, Mn, Dy);
@@ -690,6 +694,7 @@ var
   tm_date: TCTimeStructure;
   Dmsecs: Word;
 begin
+  Result := 0;
   isc_decode_date(PISC_QUAD(bufptr), @tm_date);
   try
     result := EncodeDate(Word(tm_date.tm_year + 1900), Word(tm_date.tm_mon + 1),

@@ -85,7 +85,6 @@ type
     FHandle: TISC_SVC_HANDLE;
     FFirebird25ClientAPI: TFB25ClientAPI;
     procedure CheckActive;
-    procedure CheckInactive;
   protected
     procedure InternalAttach(ConnectString: AnsiString); override;
   public
@@ -110,12 +109,6 @@ procedure TFB25ServiceManager.CheckActive;
 begin
   if FHandle = nil then
     IBError(ibxeServiceActive, [nil]);
-end;
-
-procedure TFB25ServiceManager.CheckInactive;
-begin
-  if FHandle <> nil then
-    IBError(ibxeServiceInActive, [nil]);
 end;
 
 procedure TFB25ServiceManager.InternalAttach(ConnectString: AnsiString);
@@ -167,7 +160,6 @@ end;
 function TFB25ServiceManager.Start(Request: ISRB; RaiseExceptionOnError: boolean
   ): boolean;
 begin
-  Result := true;
   CheckActive;
   with FFirebird25ClientAPI do
   begin

@@ -689,7 +689,6 @@ type
     function GetArrayDataCount: integer;
     function GetBlobData(index: integer): TBlobData;
     function GetBlobDataCount: integer;
-    function GetTagName(xmltag: TXMLTag): AnsiString;
     procedure ProcessAttributeValue(attrValue: AnsiString);
     procedure ProcessBoundsList(boundsList: AnsiString);
     procedure ProcessTagValue(tagValue: AnsiString);
@@ -828,6 +827,7 @@ uses FBMessages, Math {$ifdef WINDOWS},Windows {$endif}
 ,unixcp
 {$ENDIF}
 {$ELSE}
+, AnsiStrings
 {$IF declared(CompilerVersion) and (CompilerVersion >= 22)}
 , RegularExpressions
 {$IFEND}
@@ -867,7 +867,7 @@ function RandomString(iLength: Integer): AnsiString;
 begin
   result := '';
   while Length(result) < iLength do
-    result := result + IntToStr(RandomInteger(0, High(Integer)));
+    result := result + AnsiString(IntToStr(RandomInteger(0, High(Integer))));
   if Length(result) > iLength then
     result := Copy(result, 1, iLength);
 end;
@@ -883,7 +883,7 @@ var
 begin
   result := '';
   for i := 1 to Length(st) do begin
-    if AnsiPos(st[i], CharsToStrip) = 0 then
+    if AnsiPos(string(st[i]), string(CharsToStrip)) = 0 then
       result := result + st[i];
   end;
 end;
@@ -892,7 +892,7 @@ end;
 
 function ExtractIdentifier(Dialect: Integer; Value: AnsiString): AnsiString;
 begin
-  Value := Trim(Value);
+  Value := AnsiString(Trim(string(Value)));
   if Dialect = 1 then
     Value := SafeAnsiUpperCase(Value)  
   else
@@ -901,7 +901,7 @@ begin
     begin
       Delete(Value, 1, 1);
       Delete(Value, Length(Value), 1);
-      Value := StringReplace (Value, '""', '"', [rfReplaceAll]);
+      Value := AnsiString(StringReplace (string(Value), '""', '"', [rfReplaceAll]));
     end
     else
       Value := SafeAnsiUpperCase(Value);
@@ -916,15 +916,15 @@ function FindReservedWord(w: AnsiString; var token: TSQLTokens): boolean;
 var i: TSQLTokens;
 begin
    Result := true;
-   w := SafeAnsiUpperCase(Trim(w));
+   w := SafeAnsiUpperCase(AnsiString(Trim(string(w))));
    for i := Low(TSQLReservedWords) to High(TSQLReservedWords) do
    begin
-       if w = sqlReservedWords[i] then
+       if string(w) = sqlReservedWords[i] then
        begin
          token := i;
          Exit;
        end;
-       if w <  sqlReservedWords[i] then
+       if string(w) <  sqlReservedWords[i] then
          break;
    end;
    Result := false;
@@ -942,11 +942,11 @@ end;
 
 function QuoteIdentifier(Dialect: Integer; Value: AnsiString): AnsiString;
 begin
-  Value := TrimRight(Value);
+  Value := AnsiString(TrimRight(string(Value)));
   if Dialect = 1 then
     Value := SafeAnsiUpperCase(Value)
   else
-    Value := '"' + StringReplace (Value, '""', '"', [rfReplaceAll]) + '"';
+    Value := '"' + AnsiString(StringReplace (string(Value), '""', '"', [rfReplaceAll])) + '"';
   Result := Value;
 end;
 
@@ -981,6 +981,8 @@ begin
   else
   if scheme = 'WNET' then
     Result := wnet
+  else
+    Result := unknownProtocol;
 end;
 
 {Extracts the Database Connect string from a Create Database Statement}
@@ -1096,74 +1098,73 @@ var Regex: TRegEx;
 begin
   Regex := TRegEx.Create('^ *CREATE +(DATABASE|SCHEMA) +''(.*)''',[roIgnoreCase]);
   {extact database file spec}
-  Match := Regex.Match(CreateSQL);
+  Match := Regex.Match(string(CreateSQL));
   Result := Match.Success and (Match.Groups.Count = 3);
   if Result then
-    ConnectString := Match.Groups[2].Value;
+    ConnectString := AnsiString(Match.Groups[2].Value);
 end;
 
 function ParseConnectString(ConnectString: AnsiString; var ServerName,
   DatabaseName: AnsiString; var Protocol: TProtocolAll; var PortNo: AnsiString
   ): boolean;
 
-var Regex: TRegEx;
-    Match: TMatch;
+var Match: TMatch;
 begin
   ServerName := '';
   DatabaseName := ConnectString;
   PortNo := '';
   Protocol := unknownProtocol;
   {extact database file spec}
-  Match := Regex.Match(ConnectString,'^([a-zA-Z46]+)://([a-zA-Z0-9\-\.]*)(|:[0-9a-zA-Z\-]+)/(.*)$',[roIgnoreCase]);
+  Match := TRegEx.Match(string(ConnectString),'^([a-zA-Z46]+)://([a-zA-Z0-9\-\.]*)(|:[0-9a-zA-Z\-]+)/(.*)$',[roIgnoreCase]);
   Result := Match.Success and (Match.Groups.Count = 5);
   if Result then
   begin
     {URL type connect string}
-    Protocol := SchemeToProtocol(Match.Groups[1].Value);
-    ServerName := Match.Groups[2].Value;
-    PortNo := Match.Groups[3].Value;
-    DatabaseName := Match.Groups[4].Value;
+    Protocol := SchemeToProtocol(AnsiString(Match.Groups[1].Value));
+    ServerName := AnsiString(Match.Groups[2].Value);
+    PortNo := AnsiString(Match.Groups[3].Value);
+    DatabaseName := AnsiString(Match.Groups[4].Value);
     if ServerName = '' then
       DatabaseName := '/' + DatabaseName;
   end
   else
   begin
     {URL type connect string - local loop}
-    Match := Regex.Match(ConnectString,'^([a-zA-Z46]+)://(.*)$',[roIgnoreCase]);
+    Match := TRegEx.Match(string(ConnectString),'^([a-zA-Z46]+)://(.*)$',[roIgnoreCase]);
     Result := Match.Success and (Match.Groups.Count = 3);
     if Result then
     begin
-      Protocol := SchemeToProtocol(Match.Groups[1].Value);
-      DatabaseName := Match.Groups[2].Value;
+      Protocol := SchemeToProtocol(AnsiString(Match.Groups[1].Value));
+      DatabaseName := AnsiString(Match.Groups[2].Value);
     end
     else
     begin
-      Match := Regex.Match(ConnectString,'^([a-zA-Z]:\\.*)',[roIgnoreCase]);
+      Match := TRegEx.Match(string(ConnectString),'^([a-zA-Z]:\\.*)',[roIgnoreCase]);
       Result := Match.Success;
       if Result then
         Protocol := Local {Windows with leading drive ID}
       else
       begin
-        Match := Regex.Match(ConnectString,'^([a-zA-Z0-9\-\.]+)(|/[0-9a-zA-Z\-]+):(.*)$',[roIgnoreCase]);
+        Match := TRegEx.Match(string(ConnectString),'^([a-zA-Z0-9\-\.]+)(|/[0-9a-zA-Z\-]+):(.*)$',[roIgnoreCase]);
         Result := Match.Success and (Match.Groups.Count = 4);
         if Result then
         begin
           {Legacy TCP Format}
-          ServerName := Match.Groups[1].Value;
-          PortNo := Match.Groups[2].Value;
-          DatabaseName := Match.Groups[3].Value;
+          ServerName := AnsiString(Match.Groups[1].Value);
+          PortNo := AnsiString(Match.Groups[2].Value);
+          DatabaseName := AnsiString(Match.Groups[3].Value);
           Protocol := TCP;
         end
         else
         begin
-          Match := Regex.Match(ConnectString,'^\\\\([a-zA-Z0-9\-\.]+)(|@[0-9a-zA-Z\-]+)\\(.*)$',[roIgnoreCase]);
+          Match := TRegEx.Match(string(ConnectString),'^\\\\([a-zA-Z0-9\-\.]+)(|@[0-9a-zA-Z\-]+)\\(.*)$',[roIgnoreCase]);
           Result := Match.Success and (Match.Groups.Count = 4);
           if Result then
           begin
             {Netbui}
-            ServerName := Match.Groups[1].Value;
-            PortNo := Match.Groups[2].Value;
-            DatabaseName := Match.Groups[3].Value;
+            ServerName := AnsiString(Match.Groups[1].Value);
+            PortNo := AnsiString(Match.Groups[2].Value);
+            DatabaseName := AnsiString(Match.Groups[3].Value);
             Protocol := NamedPipe
           end
           else
@@ -1224,7 +1225,7 @@ function MakeConnectString(ServerName, DatabaseName: AnsiString;
 
   function FormatURL: AnsiString;
   begin
-    if (ServerName = '') and (Pos('/',DatabaseName) <= 1) then
+    if (ServerName = '') and (Pos('/',string(DatabaseName)) <= 1) then
       Result := DatabaseName
     else
       Result := ServerName + '/' + DatabaseName;
@@ -1262,10 +1263,10 @@ end;
 
 function QuoteIdentifierIfNeeded(Dialect: Integer; Value: AnsiString): AnsiString;
 begin
-  Value := TrimRight(Value);
+  Value := AnsiString(TrimRight(string(Value)));
   if (Dialect = 3) and
     (IsReservedWord(Value) or not IsSQLIdentifier(Value) or (SafeAnsiUpperCase(Value) <> Value)) then
-     Result := '"' + StringReplace (TrimRight(Value), '"', '""', [rfReplaceAll]) + '"'
+     Result := '"' + AnsiString(StringReplace (TrimRight(string(Value)), '"', '""', [rfReplaceAll])) + '"'
   else
     Result := Value
 end;
@@ -1286,7 +1287,7 @@ end;
 
 function SQLSafeString(const s: AnsiString): AnsiString;
 begin
-  Result := StringReplace(s,'''','''''',[rfReplaceAll]);
+  Result := AnsiString(StringReplace(string(s),'''','''''',[rfReplaceAll]));
 end;
 
 { TSQLParamProcessor }
@@ -1307,7 +1308,7 @@ begin
     sqltQuotedParam:
       begin
         Result := Result + '?';
-        slNames.Add(TokenText);
+        slNames.Add(string(TokenText));
       end;
 
     sqltPlaceHolder:
@@ -1325,7 +1326,7 @@ begin
       Result := Result + '''' + SQLSafeString(TokenText) + '''';
 
     sqltIdentifierInDoubleQuotes:
-      Result := Result + '"' + StringReplace(TokenText,'"','""',[rfReplaceAll]) + '"';
+      Result := Result + '"' + AnsiString(StringReplace(string(TokenText),'"','""',[rfReplaceAll])) + '"';
 
     sqltComment:
       Result := Result + '/*' + TokenText + '*/';
@@ -1886,7 +1887,7 @@ begin
       {decode date}
       j := i;
       while (j <= length(aDateTimeStr)) and (aDateTimeStr[j] in ['0'..'9',DateSeparator]) do inc(j);
-      if TryStrToDate(system.copy(aDateTimeStr,i,j-i),aDateTime) then
+      if TryStrToDate(string(system.copy(aDateTimeStr,i,j-i)),aDateTime) then
         i := j; {otherwise start again i.e. assume time only}
     end;
 
@@ -1894,7 +1895,7 @@ begin
     {decode time}
     j := i;
     while (j <= length(aDateTimeStr)) and (aDateTimeStr[j] in ['0'..'9',TimeSeparator]) do inc(j);
-    Result := TryStrToTime(system.copy(aDateTimeStr,i,j-i),aTime);
+    Result := TryStrToTime(string(system.copy(aDateTimeStr,i,j-i)),aTime);
     if not Result then Exit;
     aDateTime := aDateTime + aTime;
     i := j;
@@ -1909,7 +1910,7 @@ begin
       begin
         l := j-i;
         if l > 4 then l := 4;
-        Result := TryStrToInt(system.copy(aDateTimeStr,i,l),DMs);
+        Result := TryStrToInt(string(system.copy(aDateTimeStr,i,l)),DMs);
         if not Result then Exit;
 
         {adjust for number of significant digits}
@@ -1967,6 +1968,7 @@ const DMSecsPerDay = MSecsPerDay*10;
 var DMs: cardinal;
     D: Double;
 begin
+  Result := 0;
   if (Hour<24) and (Minute<60) and (Second<60) and (DeciMillisecond<10000) then
   begin
     DMs := Hour*36000000+Minute*600000+Second*10000+DeciMillisecond;
@@ -1986,36 +1988,36 @@ function FBFormatDateTime(fmt: AnsiString; aDateTime: TDateTime): AnsiString;
 var Hour, Minute, Second: word;
     DeciMillisecond: cardinal;
 begin
-  if Pos('zzzz',fmt) > 0 then
+  if Pos('zzzz',string(fmt)) > 0 then
   begin
     FBDecodeTime(aDateTime, Hour, Minute, Second, DeciMillisecond);
-    fmt := StringReplace(fmt, 'zzzz', Format('%.4d',[DeciMillisecond]), [rfReplaceAll]);
+    fmt := AnsiString(StringReplace(string(fmt), 'zzzz', Format('%.4d',[DeciMillisecond]), [rfReplaceAll]));
   end;
-  Result := FormatDateTime(fmt,aDateTime);
+  Result := AnsiString(FormatDateTime(string(fmt),aDateTime));
 end;
 
 function FormatTimeZoneOffset(EffectiveTimeOffsetMins: integer): AnsiString;
 begin
   if EffectiveTimeOffsetMins >= 0 then
-    Result := Format('+%.2d:%.2d',[EffectiveTimeOffsetMins div 60,abs(EffectiveTimeOffsetMins mod 60)])
+    Result := AnsiString(Format('+%.2d:%.2d',[EffectiveTimeOffsetMins div 60,abs(EffectiveTimeOffsetMins mod 60)]))
   else
-    Result := Format('%.2d:%.2d',[EffectiveTimeOffsetMins div 60,abs(EffectiveTimeOffsetMins mod 60)]);
+    Result := AnsiString(Format('%.2d:%.2d',[EffectiveTimeOffsetMins div 60,abs(EffectiveTimeOffsetMins mod 60)]));
 end;
 
 function DecodeTimeZoneOffset(TZOffset: AnsiString; var dstOffset: integer): boolean;
 var i: integer;
 begin
   Result := false;
-  TZOffset := Trim(TZOffset);
+  TZOffset := AnsiString(Trim(string(TZOffset)));
   for i := 1 to Length(TZOffset) do
     if not (TZOffset[i] in ['0'..'9','-','+',':']) then Exit;
 
   Result := true;
-  i := Pos(':',TZOffset);
+  i := Pos(':',string(TZOffset));
   if i > 0 then
-    dstOffset := StrToInt(copy(TZOffset,1,i-1)) * 60 + StrToInt(copy(TZOffset,i + 1))
+    dstOffset := StrToInt(string(copy(TZOffset,1,i-1))) * 60 + StrToInt(string(copy(TZOffset,i + 1)))
   else
-    dstOffset := StrToInt(TZOffset) * 60;
+    dstOffset := StrToInt(string(TZOffset)) * 60;
 end;
 
 function StripLeadingZeros(Value: AnsiString): AnsiString;
@@ -2086,7 +2088,7 @@ end;
 function PCharToAnsiString(buff: PAnsiChar; CodePage: TSystemCodePage
   ): AnsiString;
 begin
-  Result := PCharToAnsiString(buff,CodePage,strlen(buff));
+  Result := PCharToAnsiString(buff,CodePage,{$IFNDEF FPC}AnsiStrings.{$ENDIF}strlen(buff));
 end;
 
 function PCharToAnsiString(buff: PAnsiChar; CodePage: TSystemCodePage;
@@ -2118,7 +2120,7 @@ end;
 
 function GuessCodePage(s: PAnsiChar; ConnectionCodePage: TSystemCodePage): TSystemCodePage;
 begin
-  if FindInvalidUTF8Codepoint(s,strlen(s),true) = -1 then
+  if FindInvalidUTF8Codepoint(s,{$IFNDEF FPC}AnsiStrings.{$ENDIF}strlen(s),true) = -1 then
      Result := cp_utf8
   else
   if (ConnectionCodePage = cp_acp) or (ConnectionCodePage = CP_NONE) then
@@ -2160,9 +2162,6 @@ end;
 
 function TransliterateToCodePage(const s: AnsiString; ToCodePage: TSystemCodePage): RawByteString;
 var FromCodePage: TSystemCodePage;
-    OldCodePage: TSystemCodePage;
-    u: UnicodeString;
-    tmp: UTF8String;
 begin
   Result := s;
 
@@ -2198,7 +2197,7 @@ begin
   {Guard against string length being increased by 1 and the trailing zero
    being incorporated in the string - see
    https://gitlab.com/freepascal.org/fpc/source/-/issues/39746}
-  Result := AnsiUpperCase(s);
+  Result := AnsiString(AnsiUpperCase(string(s)));
   i := length(Result);
   while (i > 0) and (Result[i] = #0) do Dec(i);
   SetLength(Result,i);
@@ -2222,7 +2221,7 @@ end;
 function TSQLXMLReader.GetArrayData(index: integer): TArrayData;
 begin
   if (index < 0) or (index > ArrayDataCount) then
-    ShowError(sArrayIndexError,[index]);
+    ShowError(AnsiString(sArrayIndexError),[index]);
   Result := FArrayData[index];
 end;
 
@@ -2234,7 +2233,7 @@ end;
 function TSQLXMLReader.GetBlobData(index: integer): TBlobData;
 begin
   if (index < 0) or (index > BlobDataCount) then
-    ShowError(sBlobIndexError,[index]);
+    ShowError(AnsiString(sBlobIndexError),[index]);
   Result := FBlobData[index];
 end;
 
@@ -2243,30 +2242,18 @@ begin
   Result := Length(FBlobData);
 end;
 
-function TSQLXMLReader.GetTagName(xmltag: TXMLTag): AnsiString;
-var i: TXMLTag;
-begin
-  Result := 'unknown';
-  for i := xtBlob to xtElt do
-    if XMLTagDefs[i].XMLTag = xmltag then
-    begin
-      Result := XMLTagDefs[i].TagValue;
-      Exit;
-    end;
-end;
-
 procedure TSQLXMLReader.ProcessAttributeValue(attrValue: AnsiString);
 begin
   case FXMLTagStack[FXMLTagIndex] of
   xtBlob:
     if FAttributeName = 'subtype' then
-      FBlobData[FCurrentBlob].SubType := StrToInt(attrValue)
+      FBlobData[FCurrentBlob].SubType := StrToInt(string(attrValue))
     else
-      ShowError(sXMLAttributeError,[FAttributeName,attrValue]);
+      ShowError(AnsiString(sXMLAttributeError),[FAttributeName,attrValue]);
 
   xtArray:
     if FAttributeName = 'sqltype' then
-      FArrayData[FCurrentArray].SQLType := StrToInt(attrValue)
+      FArrayData[FCurrentArray].SQLType := StrToInt(string(attrValue))
     else
     if FAttributeName = 'relation_name' then
       FArrayData[FCurrentArray].relationName := attrValue
@@ -2275,13 +2262,13 @@ begin
       FArrayData[FCurrentArray].columnName := attrValue
     else
     if FAttributeName = 'dim' then
-      FArrayData[FCurrentArray].Dim := StrToInt(attrValue)
+      FArrayData[FCurrentArray].Dim := StrToInt(string(attrValue))
     else
     if FAttributeName = 'length' then
-      FArrayData[FCurrentArray].Size := StrToInt(attrValue)
+      FArrayData[FCurrentArray].Size := StrToInt(string(attrValue))
     else
     if FAttributeName = 'scale' then
-      FArrayData[FCurrentArray].Scale := StrToInt(attrValue)
+      FArrayData[FCurrentArray].Scale := StrToInt(string(attrValue))
     else
     if FAttributeName = 'charset' then
       FArrayData[FCurrentArray].CharSet := attrValue
@@ -2289,14 +2276,14 @@ begin
     if FAttributeName = 'bounds' then
       ProcessBoundsList(attrValue)
     else
-      ShowError(sXMLAttributeError,[FAttributeName,attrValue]);
+      ShowError(AnsiString(sXMLAttributeError),[FAttributeName,attrValue]);
 
   xtElt:
     if FAttributeName = 'ix' then
       with FArrayData[FCurrentArray] do
-        Index[CurrentRow] :=  StrToInt(attrValue)
+        Index[CurrentRow] :=  StrToInt(string(attrValue))
      else
-        ShowError(sXMLAttributeError,[FAttributeName,attrValue]);
+        ShowError(AnsiString(sXMLAttributeError),[FAttributeName,attrValue]);
   end;
 end;
 
@@ -2307,11 +2294,11 @@ begin
   list := TStringList.Create;
   try
     list.Delimiter := ',';
-    list.DelimitedText := boundsList;
+    list.DelimitedText := string(boundsList);
     with FArrayData[FCurrentArray] do
     begin
-      if dim <> list.Count then
-        ShowError(sInvalidBoundsList,[boundsList]);
+      if dim <> cardinal(list.Count) then
+        ShowError(AnsiString(sInvalidBoundsList),[boundsList]);
       SetLength(bounds,dim);
       for i := 0 to list.Count - 1 do
       begin
@@ -2348,6 +2335,7 @@ procedure TSQLXMLReader.ProcessTagValue(tagValue: AnsiString);
     'd','D': Result := 13;
     'e','E': Result := 14;
     'f','F': Result := 15;
+    else Result := 0;
     end;
   end;
 
@@ -2379,7 +2367,7 @@ procedure TSQLXMLReader.ProcessTagValue(tagValue: AnsiString);
   begin
     RemoveWhiteSpace(hexData);
     if odd(length(hexData)) then
-      ShowError(sBinaryBlockMustbeEven,[nil]);
+      ShowError(AnsiString(sBinaryBlockMustbeEven),[nil]);
     blength := Length(hexData) div 2;
     {$ifdef FPC}
     BlobBuffer := GetMem(blength);
@@ -2417,7 +2405,7 @@ end;
 procedure TSQLXMLReader.XMLTagInit(xmltag: TXMLTag);
 begin
   if FXMLTagIndex > MaxXMLTags then
-    ShowError(sXMLStackOverFlow,[nil]);
+    ShowError(AnsiString(sXMLStackOverFlow),[nil]);
   Inc(FXMLTagIndex);
   FXMLTagStack[FXMLTagIndex] := xmltag;
   FXMLString := '';
@@ -2457,7 +2445,7 @@ end;
 function TSQLXMLReader.XMLTagEnd(var xmltag: TXMLTag): boolean;
 begin
   if FXMLTagIndex = 0 then
-    ShowError(sXMLStackUnderflow,[nil]);
+    ShowError(AnsiString(sXMLStackUnderflow),[nil]);
 
   xmlTag := FXMLTagStack[FXMLTagIndex];
   case FXMLTagStack[FXMLTagIndex] of
@@ -2478,9 +2466,9 @@ procedure TSQLXMLReader.XMLTagEnter;
 var aCharSetID: integer;
 begin
   if (Attachment = nil) or not Attachment.IsConnected then
-    ShowError(sNoDatabase);
+    ShowError(AnsiString(sNoDatabase));
   if Transaction = nil then
-    ShowError(sNoTransaction);
+    ShowError(AnsiString(sNoTransaction));
   case FXMLTagStack[FXMLTagIndex] of
   xtBlob:
     begin
@@ -2666,7 +2654,7 @@ begin
           FXMLState := stInEndTagBody;
         end
         else
-          ShowError(sInvalidEndTag,[TokenText]);
+          ShowError(AnsiString(sInvalidEndTag),[TokenText]);
       end;
     else
       NotAnXMLTag;
@@ -2684,10 +2672,10 @@ begin
           QueueToken(sqltColon,':');
           case XMLTag of
             xtBlob:
-              QueueToken(sqltIdentifier,Format(ibx_blob+'%d',[FCurrentBlob]));
+              QueueToken(sqltIdentifier,AnsiString(Format(ibx_blob+'%d',[FCurrentBlob])));
 
             xtArray:
-              QueueToken(sqltIdentifier, Format(ibx_array+'%d',[FCurrentArray]));
+              QueueToken(sqltIdentifier, AnsiString(Format(ibx_array+'%d',[FCurrentArray])));
           end;
           ReleaseQueue(token);
           FXMLState := stNoXML;
@@ -2701,7 +2689,7 @@ begin
       QueueToken(token);
 
     else
-      ShowError(sBadEndTagClosing);
+      ShowError(AnsiString(sBadEndTagClosing));
     end; {case token}
 
   end {Case FState};
@@ -2713,7 +2701,7 @@ end;
 
 procedure TSQLXMLReader.ShowError(msg: AnsiString; params: array of const);
 begin
-  raise EIBClientError.CreateFmt(GetErrorPrefix + msg,params);
+  raise EIBClientError.CreateFmt(string(GetErrorPrefix + msg),params);
 end;
 
 procedure TSQLXMLReader.ShowError(msg: AnsiString);
@@ -2754,9 +2742,9 @@ begin
   TextOut := TStringList.Create;
   try
     TextOut.Add(Format('<blob subtype="%d">',[subtype]));
-    StringToHex(contents,TextOut,BlobLineLength);
+    StringToHex(string(contents),TextOut,BlobLineLength);
     TextOut.Add('</blob>');
-    Result := TextOut.Text;
+    Result := AnsiString(TextOut.Text);
   finally
     TextOut.Free;
   end;
@@ -2787,7 +2775,7 @@ var index: array of integer;
         else
         if ((ar.GetSQLType = SQL_TEXT) or (ar.GetSQLType = SQL_VARYING)) and
            (ar.GetCharSetID = 1) then
-           TextOut.Add(Format('%s<elt ix="%d">%s</elt>',[indent,i,StringToHex(ar.GetAsString(index))]))
+           TextOut.Add(Format('%s<elt ix="%d">%s</elt>',[indent,i,StringToHex(string(ar.GetAsString(index)))]))
         else
           TextOut.Add(Format('%s<elt ix="%d">%s</elt>',[indent,i,ar.GetAsString(index)]));
       end;
@@ -2802,35 +2790,35 @@ begin
   TextOut := TStringList.Create;
   try
     if ar.GetCharSetWidth = 0 then
-      s := Format('<array dim = "%d" sqltype = "%d" length = "%d" relation_name = "%s" column_name = "%s"',
+      s := AnsiString(Format('<array dim = "%d" sqltype = "%d" length = "%d" relation_name = "%s" column_name = "%s"',
                               [ar.GetDimensions,ar.GetSQLType,ar.GetSize,
-                               ar.GetTableName,ar.GetColumnName])
+                               ar.GetTableName,ar.GetColumnName]))
     else
-      s := Format('<array dim = "%d" sqltype = "%d" length = "%d" relation_name = "%s" column_name = "%s"',
-                                [ar.GetDimensions,ar.GetSQLType,ar.GetSize div ar.GetCharSetWidth,
-                                 ar.GetTableName,ar.GetColumnName]);
+      s := AnsiString(Format('<array dim = "%d" sqltype = "%d" length = "%d" relation_name = "%s" column_name = "%s"',
+                                [ar.GetDimensions,ar.GetSQLType,integer(ar.GetSize) div ar.GetCharSetWidth,
+                                 ar.GetTableName,ar.GetColumnName]));
     case ar.GetSQLType of
     SQL_DOUBLE, SQL_FLOAT, SQL_LONG, SQL_SHORT, SQL_D_FLOAT, SQL_INT64:
-       s := s + Format(' scale = "%d"',[ ar.GetScale]);
+       s := s + AnsiString(Format(' scale = "%d"',[ ar.GetScale]));
     SQL_TEXT,
     SQL_VARYING:
-      s := s + Format(' charset = "%s"',[ar.GetAttachment.GetCharsetName(ar.GetCharSetID)]);
+      s := s + AnsiString(Format(' charset = "%s"',[ar.GetAttachment.GetCharsetName(ar.GetCharSetID)]));
     end;
     bounds := ar.GetBounds;
     boundsList := '';
     for i := 0 to length(bounds) - 1 do
     begin
       if i <> 0 then boundsList := boundsList + ',';
-      boundsList := boundsList + Format('%d:%d',[bounds[i].LowerBound,bounds[i].UpperBound]);
+      boundsList := boundsList + AnsiString(Format('%d:%d',[bounds[i].LowerBound,bounds[i].UpperBound]));
     end;
-    s := s + Format(' bounds="%s"',[boundsList]);
+    s := s + AnsiString(Format(' bounds="%s"',[boundsList]));
     s := s + '>';
-    TextOut.Add(s);
+    TextOut.Add(string(s));
 
     SetLength(index,0);
     AddElements(0);
     TextOut.Add('</array>');
-    Result := TextOut.Text;
+    Result := AnsiString(TextOut.Text);
   finally
     TextOut.Free;
   end;
@@ -2875,14 +2863,14 @@ var token: TSQLTokens;
       Exit;
     Result := FFirebirdClientAPI.AllocateTPB;
     try
-      index := Pos('[',TPBText);
+      index := Pos('[',string(TPBText));
       if index > 0 then
         system.Delete(TPBText,1,index);
       repeat
-        index := Pos(',',TPBText);
+        index := Pos(',',string(TPBText));
         if index = 0 then
         begin
-          index := Pos(']',TPBText);
+          index := Pos(']',string(TPBText));
           if index <> 0 then
             system.Delete(TPBText,index,1);
           Result.AddByTypeName(TPBText);
@@ -2898,6 +2886,7 @@ var token: TSQLTokens;
   end;
 
 begin
+  Len := 0;
   ClearJnlEntry;
   while not EOF do
   begin
@@ -2964,19 +2953,19 @@ begin
      case LineState of
      lsGotTimestamp:
        begin
-         AttachmentID := StrToInt(TokenText);
+         AttachmentID := StrToInt(string(TokenText));
          LineState := lsGotAttachmentID;
        end;
 
      lsGotAttachmentID:
        begin
-         SessionID := StrToInt(TokenText);
+         SessionID := StrToInt(string(TokenText));
          LineState := lsGotSessionID;
        end;
 
      lsGotSessionID:
        begin
-         TransactionID := StrToInt(TokenText);
+         TransactionID := StrToInt(string(TokenText));
          if JnlEntryType in [jeTransCommit, jeTransCommitFail, jeTransRollback, jeTransRollbackFail] then
          begin
            DoNextJournalEntry(JnlEntry);
@@ -2991,13 +2980,13 @@ begin
          case JnlEntryType of
          jeTransStart:
            begin
-             len := StrToInt(TokenText);
+             len := StrToInt(string(TokenText));
              LineState := lsGotText1Length;
            end;
 
          jeQuery:
            begin
-             len :=  StrToInt(TokenText);
+             len :=  StrToInt(string(TokenText));
              LineState := lsGotText1Length;
            end;
 
@@ -3006,7 +2995,7 @@ begin
          jeTransRollbackFail,
          jeTransRollbackRet:
            begin
-             OldTransactionID := StrToInt(TokenText);
+             OldTransactionID := StrToInt(string(TokenText));
              DoNextJournalEntry(JnlEntry);
              ClearJnlEntry;
            end;
@@ -3019,7 +3008,7 @@ begin
 
      lsGotText1:
        begin
-         len := StrToInt(TokenText);
+         len := StrToInt(string(TokenText));
          LineState := lsGotText2Length;
        end;
 
@@ -3027,7 +3016,7 @@ begin
         begin
           if JnlEntryType = jeTransStart then
           begin
-            DefaultCompletion := TTransactionCompletion(StrToInt(TokenText));
+            DefaultCompletion := TTransactionCompletion(StrToInt(string(TokenText)));
             DoNextJournalEntry(JnlEntry);
           end;
           ClearJnlEntry;

@@ -34,6 +34,11 @@ unit FB30Attachment;
 {$interfaces COM}
 {$ENDIF}
 
+{Create and CreateDatabase share a parameter list: only relevant for C++}
+{$IFNDEF FPC}
+{$WARN DUPLICATE_CTOR_DTOR OFF}
+{$ENDIF}
+
 interface
 
 uses
@@ -49,10 +54,8 @@ type
     FAttachmentIntf: FirebirdOOAPI.IAttachment;
     FFirebird30ClientAPI: TFB30ClientAPI;
     FTimeZoneServices: ITimeZoneServices;
-    FUsingRemoteICU: boolean;
     FOwnsAttachmentHandle: boolean;
     procedure SetAttachmentIntf(AValue: FirebirdOOAPI.IAttachment);
-    procedure SetUseRemoteICU(aValue: boolean);
   protected
     procedure CheckHandle; override;
     procedure ClearCachedInfo; override;
@@ -153,23 +156,11 @@ begin
   aStatus := TFB30Status.Create(FFirebirdClientAPI,status);
   if aStatus.InErrorState then
       raise EIBInterBaseError.Create(aStatus,ConnectionCodePage);
-  FOutput.Add(text);
+  FOutput.Add(string(text));
 end;
 
 
 { TFB30Attachment }
-
-procedure TFB30Attachment.SetUseRemoteICU(aValue: boolean);
-begin
-  if (FUsingRemoteICU <> aValue) and (GetODSMajorVersion >= 13) then
-  begin
-    if aValue then
-      ExecImmediate([isc_tpb_write,isc_tpb_wait,isc_tpb_concurrency],'SET BIND OF TIME ZONE TO EXTENDED')
-    else
-      ExecImmediate([isc_tpb_write,isc_tpb_wait,isc_tpb_concurrency],'SET BIND OF TIME ZONE TO NATIVE');
-    FUsingRemoteICU := aValue;
-  end;
-end;
 
 procedure TFB30Attachment.SetAttachmentIntf(AValue: FirebirdOOAPI.IAttachment);
 begin

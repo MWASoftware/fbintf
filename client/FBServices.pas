@@ -52,7 +52,6 @@ type
     FProtocol: TProtocol;
     FServerName: AnsiString;
     FPort: AnsiString;
-    procedure CheckServerName;
   protected
     FSPB: ISPB;
     procedure InternalAttach(ConnectString: AnsiString); virtual; abstract;
@@ -96,7 +95,9 @@ type
   public
    constructor Create(api: TFBClientAPI);
    function GetParamTypeName(ParamType: byte): Ansistring;
+   {$WARN SYMBOL_DEPRECATED OFF}
    function ISPB.GetDPBParamTypeName = GetParamTypeName;
+   {$WARN SYMBOL_DEPRECATED ON}
   end;
 
 implementation
@@ -152,7 +153,7 @@ begin
   for i := 1 to isc_spb_last_spb_constant do
     if SPBConstantValues [i] = ParamType then
     begin
-      Result := SPBConstantNames[i];
+      Result := AnsiString(SPBConstantNames[i]);
       break;
     end;
 end;
@@ -165,12 +166,6 @@ end;
 {$ENDIF
 
 { TFBServiceManager }
-
-procedure TFBServiceManager.CheckServerName;
-begin
-  if (FServerName = '') and (FProtocol <> Local) then
-    IBError(ibxeServerNameMissing, [nil]);
-end;
 
 procedure TFBServiceManager.IBDatabaseError;
 begin
@@ -249,11 +244,11 @@ function TSPB.LookupItemType(ParamTypeName: AnsiString): byte;
 var i: integer;
 begin
   Result := 0;
-  ParamTypeName := LowerCase(ParamTypeName);
-  if Pos(SPBPrefix,ParamTypeName) = 1 then
+  ParamTypeName := AnsiString(LowerCase(string(ParamTypeName)));
+  if Pos(SPBPrefix,string(ParamTypeName)) = 1 then
     system.Delete(ParamTypeName,1,Length(SPBPrefix));
   for i := 1 to isc_spb_last_spb_constant do
-    if SPBConstantNames [i] = ParamTypeName then
+    if SPBConstantNames [i] = string(ParamTypeName) then
     begin
       Result := SPBConstantValues[i];
       break;

@@ -1623,7 +1623,7 @@ end;
 
 constructor EIBError.Create(ASQLCode: Long; Msg: AnsiString);
 begin
-  inherited Create(Msg);
+  inherited Create(string(Msg));
   FSQLCode := ASQLCode;
 end;
 

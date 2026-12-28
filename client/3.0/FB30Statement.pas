@@ -190,7 +190,6 @@ type
     FCurMetaData: FirebirdOOAPI.IMessageMetadata;
     procedure FreeCurMetaData;
     function GetMessageBuffer: PByte;
-    function GetModified: Boolean;
     function GetMsgLength: integer;
     procedure BuildMetadata;
   protected
@@ -291,7 +290,7 @@ type
     procedure CheckChangeBatchRowLimit; override;
     procedure CheckHandle; override;
     procedure CheckBatchModeAvailable;
-    procedure GetDSQLInfo(info_request: byte; buffer: ISQLInfoResults); override;
+    procedure GetDsqlInfo(info_request: byte; buffer: ISQLInfoResults); override;
     function GetStatementIntf: IStatement; override;
     procedure InternalPrepare(CursorName: AnsiString=''); override;
     function InternalExecute(aTransaction: ITransaction): IResults; override;
@@ -896,19 +895,6 @@ end;
 
 { TIBXINPUTSQLDA }
 
-function TIBXINPUTSQLDA.GetModified: Boolean;
-var
-  i: Integer;
-begin
-  result := False;
-  for i := 0 to FCount - 1 do
-    if Column[i].Modified then
-    begin
-      result := True;
-      exit;
-    end;
-end;
-
 procedure TIBXINPUTSQLDA.FreeCurMetaData;
 begin
   if FCurMetaData <> nil then
@@ -1365,7 +1351,7 @@ begin
   end;
 end;
 
-procedure TFB30Statement.GetDSQLInfo(info_request: byte; buffer: ISQLInfoResults
+procedure TFB30Statement.GetDsqlInfo(info_request: byte; buffer: ISQLInfoResults
   );
 begin
   with FFirebird30ClientAPI, buffer as TSQLInfoResultsBuffer do
@@ -1399,7 +1385,7 @@ begin
       if FCursor = '' then
       begin
         CreateGuid(GUID);
-        FCursor := GUIDToString(GUID);
+        FCursor := AnsiString(GUIDToString(GUID));
       end;
 
       if FHasParamNames then
@@ -1472,7 +1458,7 @@ begin
       if (FStatementIntf <> nil) then
         FreeHandle;
       if E is EIBInterBaseError then
-        E.Message := E.Message + sSQLErrorSeparator + FSQL;
+        E.Message := E.Message + sSQLErrorSeparator + string(FSQL);
       raise;
     end;
   end;
@@ -1756,6 +1742,7 @@ begin
 
   with FFirebird30ClientAPI, FirebirdOOAPI.IStatusImpl do
   begin
+    fetchResult := RESULT_NO_DATA;
     case FetchType of
     ftNext:
       begin
@@ -1929,7 +1916,7 @@ begin
             FBatchBufferSize := MB256
           else
           begin
-            FBatchBufferSize := FBatchRowLimit * inMetadata.getAlignedLength(StatusIntf);
+            FBatchBufferSize := Int64(FBatchRowLimit) * inMetadata.getAlignedLength(StatusIntf);
             Check4DataBaseError(ConnectionCodePage);
             if FBatchBufferSize < SixteenMB then
               FBatchBufferSize := SixteenMB;
@@ -1956,8 +1943,8 @@ begin
       Check4DataBaseError(ConnectionCodePage);
       if FBatchBufferUsed > FBatchBufferSize then
         raise EIBBatchBufferOverflow.Create(Ord(ibxeBatchRowBufferOverflow),
-                                Format(GetErrorMessage(ibxeBatchRowBufferOverflow),
-                                [FBatchRowCount,FBatchBufferSize]));
+                                AnsiString(Format(string(GetErrorMessage(ibxeBatchRowBufferOverflow)),
+                                [FBatchRowCount,FBatchBufferSize])));
 
       FBatch.Add(StatusIntf,1,FSQLParams.GetMessageBuffer);
         Check4DataBaseError(ConnectionCodePage)

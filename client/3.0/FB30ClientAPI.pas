@@ -375,7 +375,7 @@ begin
 
   PluginsList := TStringList.Create;
   try
-    PluginsList.CommaText := Plugins;
+    PluginsList.CommaText := string(Plugins);
     FIsEmbeddedServer := (PluginsList.IndexOf('Engine12') <> -1) or {Firebird 3}
                          (PluginsList.IndexOf('Engine13') <> -1) or {Firebird 4}
                          (PluginsList.IndexOf('Engine14') <> -1);   {Firebird 5}
@@ -627,6 +627,7 @@ function TFB30ClientAPI.SQLDecodeDate(bufptr: PByte): TDateTime;
 var
   Yr, Mn, Dy: cardinal;
 begin
+  Result := 0;
   UtilIntf.decodeDate(PISC_DATE(bufptr)^,@Yr, @Mn, @Dy);
   try
     result := EncodeDate(Yr, Mn,Dy);
@@ -650,6 +651,7 @@ function TFB30ClientAPI.SQLDecodeTime(bufptr: PByte): TDateTime;
 var
   Hr, Mt, S, DMs: cardinal;
 begin
+  Result := 0;
   UtilIntf.decodeTime(PISC_TIME(bufptr)^,@Hr, @Mt, @S, @DMs);
   try
     Result := FBEncodeTime(Hr, Mt, S, DMs);
@@ -824,7 +826,7 @@ begin
   with FormatSettings do
   {$IFEND}
   {$IFEND}
-  index := Pos(DecimalSeparator,aValue);
+  index := Pos(DecimalSeparator,string(aValue));
   if index > 0 then
   begin
     dp := Length(aValue) - index; {Number of decimal places}
@@ -868,7 +870,7 @@ begin
 
   int128.toString(StatusIntf,FB_I128Ptr(bufptr),0,buflength,PAnsiChar(@Buffer));
   Check4DatabaseError;
-  Result := strpas(PAnsiChar(@Buffer));
+  Result := AnsiString(PAnsiChar(@Buffer));
 
   {Now insert decimal separator from current locale as given by the field scale}
   if scale < 0 then
@@ -888,7 +890,7 @@ begin
     with FormatSettings do
     {$IFEND}
     {$IFEND}
-    system.insert(DecimalSeparator,Result,Length(Result) + scale + 1);
+    system.insert(AnsiString(DecimalSeparator),Result,Length(Result) + scale + 1);
   end;
 end;
 
@@ -906,7 +908,7 @@ begin
     Buffer.time_zone := TimeZoneID_GMT;
     UtilIntf.decodeTimeTz(StatusIntf, ISC_TIME_TZPtr(@Buffer),@Hr, @Mt, @S, @DMs,bufLength,PAnsiChar(@tzBuffer));
     Check4DataBaseError;
-    Result := strpas(PAnsiChar(@tzBuffer)) <> 'GMT*';
+    Result := AnsiString(PAnsiChar(@tzBuffer)) <> 'GMT*';
   end;
 end;
 

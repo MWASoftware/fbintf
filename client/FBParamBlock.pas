@@ -283,6 +283,7 @@ end;
 
 function TParamBlockItem.getAsInteger: integer;
 begin
+  Result := 0;
   with FFirebirdClientAPI, FParamData^ do
   case FDataType of
   dtInteger:
@@ -322,10 +323,10 @@ begin
   dtInteger2,
   dtShortInteger,
   dtTinyInteger:
-    Result := IntToStr(getAsInteger);
+    Result := AnsiString(IntToStr(getAsInteger));
   dtByte,
   dtByte2:
-    Result := IntToStr(getAsByte);
+    Result := AnsiString(IntToStr(getAsByte));
   dtString:
     begin
       len := (FBufPtr+1)^;
@@ -338,7 +339,7 @@ begin
       SetString(Result,PAnsiChar(FBufPtr+3),len);
     end;
   dtString0:
-      Result := strpas(PAnsiChar(FBufPtr+1));
+      Result := AnsiString(PAnsiChar(FBufPtr+1));
   dtNone:
       Result := '';
   else
@@ -348,6 +349,7 @@ end;
 
 function TParamBlockItem.getAsByte: byte;
 begin
+  Result := 0;
   with FParamData^ do
   if FDataType = dtByte then
     Result := byte((FBufPtr+2)^)
@@ -695,6 +697,7 @@ end;
 
 function TParamBlock.GetItems(index: integer): PParamBlockItemData;
 begin
+  Result := nil;
   if (index >= 0 ) and (index < Length(FItems)) then
    Result := FItems[index]
  else
@@ -703,6 +706,7 @@ end;
 
 function TParamBlock.LookupItemType(ParamTypeName: AnsiString): byte;
 begin
+  Result := 0;
   IBError(ibxeNotSupported,[]);
 end;
 
@@ -715,7 +719,6 @@ procedure TParamBlock.Remove(ParamType: byte);
 var P: PParamBlockItemData;
     i, j: integer;
 begin
-  P := nil;
   for i := 0 to getCount - 1 do
     if byte(FItems[i]^.FBufPtr^) = ParamType then
     begin

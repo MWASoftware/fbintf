@@ -368,6 +368,7 @@ var i: integer;
     TransactionID: integer;
     TransactionEndNeeded: array of boolean;
 begin
+  Result := trCommitted;
   if not GetInTransaction then Exit;
 
   if FForeignHandle then
@@ -453,6 +454,7 @@ var i: integer;
     TransactionID: integer;
     TransactionEndNeeded: array of boolean;
 begin
+  Result := trRolledback;
   if not GetInTransaction then Exit;
 
   if FForeignHandle then
@@ -552,7 +554,7 @@ end;
 
 function TTPBItem.getParamTypeName: AnsiString;
 begin
-  Result :=  TPBPrefix + TPBConstantNames[getParamType];
+  Result :=  AnsiString(TPBPrefix + TPBConstantNames[getParamType]);
 end;
 
 {$IFNDEF FPC}
@@ -575,7 +577,7 @@ end;
 function TTPB.GetParamTypeName(ParamType: byte): Ansistring;
 begin
   if ParamType <= isc_tpb_last_tpb_constant then
-    Result := TPBPrefix + TPBConstantNames[ParamType]
+    Result := AnsiString(TPBPrefix + TPBConstantNames[ParamType])
   else
     Result := '';
 end;
@@ -605,12 +607,12 @@ function TTPB.LookupItemType(ParamTypeName: AnsiString): byte;
 var i: byte;
 begin
   Result := 0;
-  ParamTypeName := LowerCase(ParamTypeName);
-  if (Pos(TPBPrefix, ParamTypeName) = 1) then
+  ParamTypeName := AnsiString(LowerCase(string(ParamTypeName)));
+  if (Pos(TPBPrefix, string(ParamTypeName)) = 1) then
     Delete(ParamTypeName, 1, Length(TPBPrefix));
 
   for i := 1 to isc_tpb_last_tpb_constant do
-    if (ParamTypeName = TPBConstantNames[i]) then
+    if (string(ParamTypeName) = TPBConstantNames[i]) then
     begin
       Result := i;
       break;

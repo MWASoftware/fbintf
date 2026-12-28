@@ -403,13 +403,13 @@ const
 
 function GetErrorMessage(ErrMess: TIBClientError): AnsiString;
 begin
-  Result := IBErrorMessages[ErrMess];
+  Result := AnsiString(IBErrorMessages[ErrMess]);
 end;
 
 procedure IBError(ErrMess: TIBClientError; const Args: array of const);
 begin
   raise EIBClientError.Create(Ord(ErrMess),
-                              Format(GetErrorMessage(ErrMess), Args));
+                              AnsiString(Format(string(GetErrorMessage(ErrMess)), Args)));
 end;
 
 
