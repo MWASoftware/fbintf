@@ -90,7 +90,7 @@ type
    function GetSQLType: cardinal; override;
    function GetName: AnsiString; override;
    function GetScale: integer; override;
-   function GetSize: integer;
+   function GetSize: integer; reintroduce;
    function GetCharSetWidth: integer; override;
    function GetAsString: AnsiString; override;
    procedure SetAsLong(Value: Long); override;
@@ -249,7 +249,7 @@ type
 
 implementation
 
-uses FBMessages, IBUtils, FBNumeric;
+uses FBMessages, IBUtils, FBNumeric {$IFNDEF FPC}, AnsiStrings{$ENDIF};
 
 { TFBArrayElement }
 
@@ -339,7 +339,7 @@ begin
   case GetSQLType of
   SQL_VARYING:
     begin
-      rs := strpas(PAnsiChar(FBufPtr));
+      rs := AnsiString(PAnsiChar(FBufPtr));
       SetCodePage(rs,GetCodePage,false);
       Result := rs;
     end;
@@ -371,7 +371,7 @@ begin
   SQL_INT64:
     PInt64(SQLData)^ := NumericFromRawValues(Value,getScale).getRawValue;
   SQL_TEXT, SQL_VARYING:
-    SetAsString(IntToStr(Value));
+    SetAsString(AnsiString(IntToStr(Value)));
   SQL_D_FLOAT,
   SQL_DOUBLE:
     PDouble(SQLData)^ := Value;
@@ -392,10 +392,10 @@ begin
   CheckActive;
   case GetSQLType of
   SQL_BOOLEAN:
-    if AnsiCompareText(Value,STrue) = 0 then
+    if AnsiCompareText(string(Value),STrue) = 0 then
       AsBoolean := true
     else
-    if AnsiCompareText(Value,SFalse) = 0 then
+    if AnsiCompareText(string(Value),SFalse) = 0 then
       AsBoolean := false
     else
       IBError(ibxeInvalidDataConversion,[nil]);
@@ -431,7 +431,7 @@ begin
     if TryStrToNumeric(Value,Int64Value,aScale) then
       SetAsNumeric(NumericFromRawValues(Int64Value,aScale))
     else
-      SetAsCurrency(StrToCurr(Value));
+      SetAsCurrency(StrToCurr(string(Value)));
 
   SQL_D_FLOAT,
   SQL_DOUBLE,
@@ -445,16 +445,16 @@ begin
   SQL_DEC16,
   SQL_DEC34,
   SQL_INT128:
-    SetAsBCD(StrToBCD(Value));
+    SetAsBCD(StrToBCD(string(Value)));
 
   SQL_TIMESTAMP:
-    SetAsDateTime(StrToDateTime(Value));
+    SetAsDateTime(StrToDateTime(string(Value)));
 
   SQL_TYPE_DATE:
-    SetAsDate(StrToDateTime(Value));
+    SetAsDate(StrToDateTime(string(Value)));
 
   SQL_TYPE_TIME:
-    SetAsTime(StrToDateTime(Value));
+    SetAsTime(StrToDateTime(string(Value)));
 
   else
     IBError(ibxeInvalidDataConversion,[nil]);
@@ -486,7 +486,7 @@ begin
     else
       IBError(ibxeInvalidDataConversion, [nil]);
   SQL_TEXT, SQL_VARYING:
-    AsString := FloatToStr(Value);
+    AsString := AnsiString(FloatToStr(Value));
   else
     IBError(ibxeInvalidDataConversion, [nil]);
   end;
@@ -525,7 +525,7 @@ begin
     SQLDecFloatEncode(aValue,SQLType,SQLData);
 
   SQL_INT128:
-    StrToInt128(Scale,BcdToStr(aValue),SQLData);
+    StrToInt128(Scale,AnsiString(BcdToStr(aValue)),SQLData);
 
   else
     begin
@@ -588,8 +588,8 @@ begin
     array_desc_dtype := GetDType(SQLType);
     array_desc_scale := Scale;
     array_desc_length := UShort(size);
-    StrPLCopy(array_desc_field_name,columnName,sizeof(array_desc_field_name));
-    StrPLCopy(array_desc_relation_name,tableName,sizeof(array_desc_relation_name));
+    {$IFNDEF FPC}AnsiStrings.{$ENDIF}StrPLCopy(array_desc_field_name,columnName,sizeof(array_desc_field_name));
+    {$IFNDEF FPC}AnsiStrings.{$ENDIF}StrPLCopy(array_desc_relation_name,tableName,sizeof(array_desc_relation_name));
     array_desc_dimensions := dimensions;
     array_desc_flags := 0;
     FCharSetID := charSetID;
@@ -603,6 +603,7 @@ end;
 
 function TFBArrayMetaData.GetSQLType: cardinal;
 begin
+  Result := 0;
   case  FArrayDesc.array_desc_dtype of
   blr_cstring,
   blr_cstring2,
@@ -664,14 +665,14 @@ function TFBArrayMetaData.GetTableName: AnsiString;
 begin
   with FArrayDesc do
    SetString(Result,PAnsiChar(@array_desc_relation_name),sizeof(array_desc_relation_name));
-  Result := trim(Result);
+  Result := AnsiString(trim(string(Result)));
 end;
 
 function TFBArrayMetaData.GetColumnName: AnsiString;
 begin
   with FArrayDesc do
     SetString(Result,PAnsiChar(@FArrayDesc.array_desc_field_name),sizeof(array_desc_field_name));
-  Result := trim(Result);
+  Result := AnsiString(trim(string(Result)));
 end;
 
 function TFBArrayMetaData.GetDimensions: integer;
@@ -692,6 +693,7 @@ end;
 
 function TFBArrayMetaData.GetDType(SQLType: cardinal): UChar;
 begin
+  Result := 0;
   case  SQLType of
   SQL_TEXT:
     Result := blr_text;
@@ -865,7 +867,9 @@ begin
   FModified := false;
   FSQLDialect := aAttachment.GetSQLDialect;
   AllocateBuffer;
+  {$WARN CONSTRUCTING_ABSTRACT OFF}
   FElement := TFBArrayElement.Create(self,FBuffer);
+  {$WARN CONSTRUCTING_ABSTRACT ON}
   FElementIntf := FElement;
   FConnectionCodePage := aAttachment.GetCodePage;
   Setlength(FEventHandlers,0);
@@ -885,7 +889,9 @@ begin
   FModified := false;
   FSQLDialect := aAttachment.GetSQLDialect;
   AllocateBuffer;
+  {$WARN CONSTRUCTING_ABSTRACT OFF}
   FElement := TFBArrayElement.Create(self,FBuffer);
+  {$WARN CONSTRUCTING_ABSTRACT ON}
   FElementIntf := FElement;
   FConnectionCodePage := aAttachment.GetCodePage;
   Setlength(FEventHandlers,0);

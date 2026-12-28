@@ -301,7 +301,7 @@ function TFBBlob.LoadFromFile(Filename: AnsiString): IBlob;
 var
   Stream: TStream;
 begin
-  Stream := TFileStream.Create(FileName, fmOpenRead);
+  Stream := TFileStream.Create(string(FileName), fmOpenRead);
   try
     Result := LoadFromStream(Stream);
   finally
@@ -329,7 +329,7 @@ function TFBBlob.SaveToFile(Filename: AnsiString): IBlob;
 var
   Stream: TStream;
 begin
-  Stream := TFileStream.Create(FileName, fmCreate);
+  Stream := TFileStream.Create(string(FileName), fmCreate);
   try
     Result := SaveToStream(Stream);
   finally
@@ -372,7 +372,7 @@ begin
   ss := TStringStream.Create('');
   try
     SaveToStream(ss);
-    Result :=  ss.DataString;
+    Result :=  RawByteString(ss.DataString);
     if (GetSubType = 1) and (FBPB = nil) then
       SetCodePage(Result,GetCodePage,false);
   finally

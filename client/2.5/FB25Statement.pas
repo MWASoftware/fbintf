@@ -194,7 +194,7 @@ type
     function CanChangeMetaData: boolean; override;
     function CheckStatementStatus(Request: TStatementStatus): boolean; override;
     function ColumnsInUseCount: integer; override;
-    function GetTransaction: TFB25Transaction; virtual;
+    function GetTransaction: TFB25Transaction; reintroduce; virtual;
     procedure Initialize; override;
     function StateChanged(var ChangeSeqNo: integer): boolean; override;
     property AsXSQLDA: PXSQLDA read GetXSQLDA;
@@ -319,22 +319,22 @@ end;
 
 function TIBXSQLVAR.GetAliasName: AnsiString;
 begin
-  result := strpas(FXSQLVAR^.aliasname);
+  result := AnsiString(PAnsiChar(@FXSQLVAR^.aliasname));
 end;
 
 function TIBXSQLVAR.GetFieldName: AnsiString;
 begin
-  result := strpas(FXSQLVAR^.sqlname);
+  result := AnsiString(PAnsiChar(@FXSQLVAR^.sqlname));
 end;
 
 function TIBXSQLVAR.GetOwnerName: AnsiString;
 begin
-  result := strpas(FXSQLVAR^.ownname);
+  result := AnsiString(PAnsiChar(@FXSQLVAR^.ownname));
 end;
 
 function TIBXSQLVAR.GetRelationName: AnsiString;
 begin
-  result := strpas(FXSQLVAR^.relname);
+  result := AnsiString(PAnsiChar(@FXSQLVAR^.relname));
 end;
 
 function TIBXSQLVAR.GetScale: integer;
@@ -509,7 +509,7 @@ end;
 
 procedure TIBXSQLVAR.SetMetaSize(aValue: cardinal);
 begin
-  if (aValue > FMetaDataSize) and not CanChangeSQLType then
+  if (Int64(aValue) > FMetaDataSize) and not CanChangeSQLType then
     IBError(ibxeCannotIncreaseMetadatasize,[FMetaDataSize,aValue]);
   FMetaDataSize := aValue;
 end;
@@ -564,7 +564,7 @@ procedure TIBXSQLVAR.InternalSetSQLType(aValue: cardinal; aSubType: integer);
 var tmpCharSetID: cardinal;
 begin
   tmpCharSetID := GetCharSetID;
-  FXSQLVAR^.sqltype := aValue or (FXSQLVAR^.sqltype and 1);
+  FXSQLVAR^.sqltype := aValue or cardinal(FXSQLVAR^.sqltype and 1);
   if aValue = SQL_BLOB then
     FXSQLVAR^.sqlsubtype := aSubType;
   SetCharSetID(tmpCharSetID); {Needed when changing Blob to SQL_VARYING/SQL_TEXT and vice versa}
@@ -577,12 +577,12 @@ begin
   begin
     case SQLType of
     SQL_VARYING, SQL_TEXT:
-        FXSQLVAR^.sqlsubtype := (aValue and $FF) or (FXSQLVAR^.sqlsubtype and not $FF);
+        FXSQLVAR^.sqlsubtype := integer(aValue and $FF) or (FXSQLVAR^.sqlsubtype and not $FF);
 
     SQL_BLOB:
       if (SQLSubType = 1)  then
         {see http://firebirdsql.org/rlsnotesh/rlsnotes210.html}
-        FXSQLVAR^.sqlscale := (aValue and $FF) or (FXSQLVAR^.sqlscale and not $FF)
+        FXSQLVAR^.sqlscale := integer(aValue and $FF) or (FXSQLVAR^.sqlscale and not $FF)
       else
         IBError(ibxeInvalidDataConversion,[nil]);
 
@@ -647,26 +647,31 @@ end;
 
 function TResultSet.FetchPrior: boolean;
 begin
+  Result := false;
   IBError(ibxeNoScrollableCursors,[]);
 end;
 
 function TResultSet.FetchFirst: boolean;
 begin
+  Result := false;
   IBError(ibxeNoScrollableCursors,[]);
 end;
 
 function TResultSet.FetchLast: boolean;
 begin
+  Result := false;
   IBError(ibxeNoScrollableCursors,[]);
 end;
 
 function TResultSet.FetchAbsolute(position: Integer): boolean;
 begin
+  Result := false;
   IBError(ibxeNoScrollableCursors,[]);
 end;
 
 function TResultSet.FetchRelative(offset: Integer): boolean;
 begin
+  Result := false;
   IBError(ibxeNoScrollableCursors,[]);
 end;
 
@@ -1006,7 +1011,7 @@ begin
   if FCursor = '' then
   begin
     CreateGuid(GUID);
-    FCursor := GUIDToString(GUID);
+    FCursor := AnsiString(GUIDToString(GUID));
   end;
 
   try
@@ -1074,7 +1079,7 @@ begin
       if (FHandle <> nil) then
         FreeHandle;
       if E is EIBInterBaseError then
-        E.Message := E.Message + sSQLErrorSeparator + FSQL;
+        E.Message := E.Message + sSQLErrorSeparator + string(FSQL);
       raise;
     end;
   end;

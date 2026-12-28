@@ -34,6 +34,11 @@ unit FB25Attachment;
 {$interfaces COM}
 {$ENDIF}
 
+{Create and CreateDatabase share a parameter list: only relevant for C++}
+{$IFNDEF FPC}
+{$WARN DUPLICATE_CTOR_DTOR OFF}
+{$ENDIF}
+
 interface
 
 uses
@@ -341,7 +346,7 @@ end;
 
 procedure ISCVersionCallback(userArg: pointer; text: PAnsiChar); cdecl;
 begin
-  TStrings(userArg).Add(text);
+  TStrings(userArg).Add(string(text));
 end;
 
 procedure TFB25Attachment.getFBVersion(version: TStrings);

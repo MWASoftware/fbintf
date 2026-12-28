@@ -184,7 +184,6 @@ type
     FLocalTimeOffset: integer;
     FIsDaylightSavingsTime: boolean;
     class var FIBCS: TRTLCriticalSection;
-    function FBTimeStampToDateTime(aDate, aTime: longint): TDateTime;
     procedure GetTZDataSettings;
   protected
     FFBLibrary: TFBLibrary;
@@ -498,16 +497,6 @@ begin
   Result := FFBLibrary;
 end;
 
-function TFBClientAPI.FBTimeStampToDateTime(aDate, aTime: longint): TDateTime;
-begin
-  {aDate/aTime are in TTimestamp format but aTime is decimilliseconds}
-  aDate := aDate - DateDelta;
-  if aDate < 0 then
-    Result := trunc(aDate) - abs(frac(aTime / (MSecsPerDay*10)))
-  else
-    Result := trunc(aDate) + abs(frac(aTime / (MSecsPerDay*10)));
-end;
-
 {$IFDEF UNIX}
 
 procedure TFBClientAPI.GetTZDataSettings;
@@ -548,12 +537,12 @@ begin
       end;
     TIME_ZONE_ID_STANDARD:
       begin
-        FLocalTimeZoneName := strpas(PWideChar(@TZInfo.StandardName));
+        FLocalTimeZoneName := AnsiString(strpas(PWideChar(@TZInfo.StandardName)));
         FLocalTimeOffset := TZInfo.Bias;
       end;
     TIME_ZONE_ID_DAYLIGHT:
       begin
-        FLocalTimeZoneName := strpas(PWideChar(@TZInfo.DaylightName));
+        FLocalTimeZoneName := AnsiString(strpas(PWideChar(@TZInfo.DaylightName)));
         FLocalTimeOffset := TZInfo.DayLightBias;
         FIsDaylightSavingsTime := true;
       end;
@@ -597,7 +586,7 @@ end;
 
 function TFBClientAPI.GetImplementationVersion: AnsiString;
 begin
-  Result := Format('%d.%d',[GetClientMajor,GetClientMinor]);
+  Result := AnsiString(Format('%d.%d',[GetClientMajor,GetClientMinor]));
 end;
 
 function TFBClientAPI.LoadInterface: boolean;
@@ -670,7 +659,7 @@ begin
   if SQLCodeSupported then
   begin
     if (ShowSQLCode in IBDataBaseErrorMessages) then
-      Result := Result + 'SQLCODE: ' + IntToStr(Getsqlcode); {do not localize}
+      Result := Result + 'SQLCODE: ' + AnsiString(IntToStr(Getsqlcode)); {do not localize}
 
     if (ShowSQLMessage in IBDataBaseErrorMessages) then
     begin
@@ -684,7 +673,7 @@ begin
   begin
     if Result <> FPrefix then
       Result := Result + LineEnding;
-    Result := Result + 'Engine Code: ' + IntToStr(GetIBErrorCode) + LineEnding
+    Result := Result + 'Engine Code: ' + AnsiString(IntToStr(GetIBErrorCode)) + LineEnding
        + GetIBMessage(CodePage);
   end;
   if (Result <> '') and (Result[Length(Result)] = '.') then
@@ -712,7 +701,7 @@ begin
         i := 0;
         while (i <= High(ErrorCodes)) and (not result) do
         begin
-          result := p^ = ErrorCodes[i];
+          result := p^ = ISC_STATUS(ErrorCodes[i]);
           Inc(i);
         end;
         NextP(1);

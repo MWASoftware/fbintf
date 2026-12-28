@@ -240,7 +240,7 @@ begin
   FEventBufferLen := 1;
   for i := 0 to FEvents.Count - 1 do
   begin
-    s := FEvents[i];
+    s := AnsiString(FEvents[i]);
     FEventBufferLen := FEventBufferLen + length(s) + 1 + sizeof(Long);
   end;
 
@@ -265,7 +265,7 @@ begin
 
     for i := 0 to FEvents.Count - 1 do
     begin
-      s := FEvents[i];
+      s := AnsiString(FEvents[i]);
       P^ := Length(s);
       Inc(P);
       Move(s[1],P^,Length(s));

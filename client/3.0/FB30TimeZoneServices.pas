@@ -111,7 +111,6 @@ type
     function LookupTimeZone(aTimeZone: AnsiString): ITimeZone; overload;
     function LookupTimeZoneInfo(aTimeZoneID: TFBTimeZoneID; timestamp: TDateTime;
       isLocalTime: boolean): PTimeZoneInfo; overload;
-    function LookupTimeZoneInfo(aTimeZone: AnsiString; timestamp: TDateTime; isLocalTime: boolean): PTimeZoneInfo; overload;
   public
     constructor Create(attachment: TFB30Attachment);
     destructor Destroy; override;
@@ -268,7 +267,6 @@ function TTimeZone.GetTimeZoneData(timestamp: TDateTime; isLocalTime: boolean
   ): TFB30TimeZoneServices.PTimeZoneInfo;
 var CompareFlag: integer;
 begin
-  Result := nil;
   if FCurrent = nil then
     FCurrent := FFirst;
 
@@ -542,6 +540,7 @@ function TFB30TimeZoneServices.GetDstOffset(timestamp: TDateTime;
   timezoneID: TFBTimeZoneID; IsLocalTime: boolean): smallint;
 var TimeZoneInfo: PTimeZoneInfo;
 begin
+  Result := 0;
   if DateOf(timestamp) = 0 then
     timestamp := timestamp + GetTimeTZDate;
   if FInLoadTimeZoneData then
@@ -645,6 +644,7 @@ begin
  Result := GetTimeZoneCache.GetTimeZone(aTimeZone);
  if Result = nil then
  begin
+   aTimeZoneID := 0;
    try
      aTimeZoneID := FAttachment.OpenCursorAtStart(GetTransaction,
           'Select RDB$TIME_ZONE_ID From RDB$TIME_ZONES Where RDB$TIME_ZONE_Name = ?',3,
@@ -661,17 +661,6 @@ function TFB30TimeZoneServices.LookupTimeZoneInfo(aTimeZoneID: TFBTimeZoneID;
 var TimeZone: ITimeZone;
 begin
   TimeZone := LookupTimeZone(aTimeZoneID);
-  if TimeZone <> nil then
-    Result := GetTimeZoneData(TimeZone,timestamp,isLocalTime)
-  else
-    Result := nil;
-end;
-
-function TFB30TimeZoneServices.LookupTimeZoneInfo(aTimeZone: AnsiString;
-  timestamp: TDateTime; isLocalTime: boolean): PTimeZoneInfo;
-var TimeZone: ITimeZone;
-begin
-  TimeZone := LookupTimeZone(aTimeZone);
   if TimeZone <> nil then
     Result := GetTimeZoneData(TimeZone,timestamp,isLocalTime)
   else
@@ -824,7 +813,7 @@ begin
     UtilIntf.decodeTimeStampTz(StatusIntf,ISC_TIMESTAMP_TZPtr(bufPtr),@Yr,@ Mn, @Dy, @Hr, @Mt, @S, @DMs,bufLength,PAnsiChar(@tzBuffer));
     Check4DataBaseError;
     timestamp := EncodeDate(Yr, Mn, Dy) + FBEncodeTime(Hr,Mt,S,DMs);
-    timezone := strpas(PAnsiChar(@tzBuffer));
+    timezone := AnsiString(PAnsiChar(@tzBuffer));
     gmtTimestamp := DecodeGMTTimestampTZ(PISC_TIMESTAMP_TZ(bufptr));
     dstOffset := ComputeDstOffset(timestamp,gmtTimestamp);
   end;
@@ -877,7 +866,7 @@ begin
     Check4DataBaseError;
     timestamp := EncodeDate(Yr, Mn, Dy) + FBEncodeTime(Hr,Mt,S,DMs);
     dstOffset := ISC_TIMESTAMP_TZ_EXPtr(bufPtr)^.ext_offset;
-    timezone := strpas(PAnsiChar(@tzBuffer));
+    timezone := AnsiString(PAnsiChar(@tzBuffer));
   end;
 end;
 
@@ -995,7 +984,7 @@ begin
     Buffer.time_zone := aTimeZoneID;
     UtilIntf.decodeTimeTz(StatusIntf, @Buffer,@Hr, @Mt, @S, @DMs,bufLength,PAnsiChar(@tzBuffer));
     Check4DataBaseError;
-    Result := strpas(PAnsiChar(@tzBuffer));
+    Result := AnsiString(PAnsiChar(@tzBuffer));
   end
   else
     Result := LookupTimeZoneName(aTimeZoneID);
@@ -1007,7 +996,7 @@ var Buffer: ISC_TIME_TZ;
     dstOffset: integer;
 begin
   with FFirebird30ClientAPI do
-  if Trim(aTimeZone) = '' then
+  if Trim(string(aTimeZone)) = '' then
   begin
     aTimeZone := GetLocalTimeZoneName;
     Result := LookupTimeZoneID(aTimeZone);

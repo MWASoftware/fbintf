@@ -164,7 +164,7 @@ begin
   Result := false;
   ds := 0;
   exponent := 0;
-  S := Trim(S);
+  S := AnsiString(Trim(string(S)));
   Value := 0;
   scale := 0;
   if Length(S) = 0 then
@@ -207,13 +207,13 @@ begin
 
     if exponent > 0 then
     begin
-      Result := TryStrToInt(system.copy(S,exponent+1,maxint),Scale);
+      Result := TryStrToInt(string(system.copy(S,exponent+1,maxint)),Scale);
       if Result then
       begin
         {adjust scale for decimal point}
         if ds <> 0 then
           Scale := Scale - (exponent - ds);
-        Result := TryStrToInt64(system.copy(S,1,exponent-1),Value);
+        Result := TryStrToInt64(string(system.copy(S,1,exponent-1)),Value);
       end;
     end
     else
@@ -225,7 +225,7 @@ begin
           system.delete(S,Length(S),1);
         scale := ds - Length(S) - 1;
       end;
-      Result := TryStrToInt64(S,Value);
+      Result := TryStrToInt64(string(S),Value);
     end;
   end;
 end;
@@ -463,7 +463,7 @@ var ScaledBCD: TBCD;
 begin
   inherited Create;
   FScale := -BCDScale(aValue);
-  BCDMultiply(aValue,Power(10,-FScale),ScaledBCD);
+  BCDMultiply(aValue,DoubleToBcd(Power(10,-FScale)),ScaledBCD);
   FValue := BCDToInteger(ScaledBCD,true);
 end;
 
@@ -489,7 +489,7 @@ function TFBNumeric.getAsString: AnsiString;
 var Scaling : AnsiString;
     i: Integer;
 begin
-  Result := IntToStr(FValue);
+  Result := AnsiString(IntToStr(FValue));
   Scaling := '';
   if FScale > 0 then
   begin
@@ -507,10 +507,10 @@ begin
   {$IFEND}
   begin
     if Length(Result) > -FScale then
-      system.Insert(DecimalSeparator,Result,Length(Result) + FScale+1)
+      system.Insert(AnsiString(DecimalSeparator),Result,Length(Result) + FScale+1)
     else
     begin
-      Scaling := '0' + DecimalSeparator;
+      Scaling := AnsiString('0' + DecimalSeparator);
       for i := -1 downto FScale + Length(Result) do
         Scaling := Scaling + '0';
       if FValue < 0 then

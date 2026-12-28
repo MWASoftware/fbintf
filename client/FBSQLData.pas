@@ -470,11 +470,11 @@ type
     procedure SetAsArray(anArray: IArray);
 
     {overrides}
-    procedure SetAsBoolean(AValue: boolean);
-    procedure SetAsCurrency(AValue: Currency);
-    procedure SetAsInt64(AValue: Int64);
-    procedure SetAsDate(AValue: TDateTime);
-    procedure SetAsLong(AValue: Long);
+    procedure SetAsBoolean(AValue: boolean); reintroduce;
+    procedure SetAsCurrency(AValue: Currency); reintroduce;
+    procedure SetAsInt64(AValue: Int64); reintroduce;
+    procedure SetAsDate(AValue: TDateTime); reintroduce;
+    procedure SetAsLong(AValue: Long); reintroduce;
     procedure SetAsTime(AValue: TDateTime); overload;
     procedure SetAsTime(aValue: TDateTime; OnDate: TDateTime; aTimeZoneID: TFBTimeZoneID); overload;
     procedure SetAsTime(aValue: TDateTime; OnDate: TDateTime; aTimeZone: AnsiString); overload;
@@ -483,17 +483,17 @@ type
     procedure SetAsDateTime(AValue: TDateTime); overload;
     procedure SetAsDateTime(aValue: TDateTime; aTimeZoneID: TFBTimeZoneID); overload;
     procedure SetAsDateTime(aValue: TDateTime; aTimeZone: AnsiString); overload;
-    procedure SetAsDouble(AValue: Double);
-    procedure SetAsFloat(AValue: Float);
+    procedure SetAsDouble(AValue: Double); reintroduce;
+    procedure SetAsFloat(AValue: Float); reintroduce;
     procedure SetAsPointer(AValue: Pointer);
-    procedure SetAsShort(AValue: Short);
+    procedure SetAsShort(AValue: Short); reintroduce;
     procedure SetAsString(AValue: AnsiString); override;
     procedure SetAsVariant(AValue: Variant);
     procedure SetAsBlob(aValue: IBlob);
     procedure SetAsQuad(AValue: TISC_QUAD);
     procedure SetCharSetID(aValue: cardinal);
-    procedure SetAsBcd(aValue: tBCD);
-    procedure SetAsNumeric(aValue: IFBNumeric);
+    procedure SetAsBcd(aValue: tBCD); reintroduce;
+    procedure SetAsNumeric(aValue: IFBNumeric); reintroduce;
 
     property AsBlob: IBlob read GetAsBlob write SetAsBlob;
     property IsNullable: Boolean read GetIsNullable write SetIsNullable;
@@ -696,11 +696,10 @@ var slNames: TStrings;
   var i, j: integer;
       found: boolean;
   begin
-    found := false;
     SetCount(slNames.Count);
     for i := 0 to slNames.Count - 1 do
     begin
-      Column[i].Name := slNames[i];
+      Column[i].Name := AnsiString(slNames[i]);
       Column[i].UniqueName :=  (slNames.Objects[i] <> nil);
     end;
     for i := 0 to Count - 1 do
@@ -881,7 +880,7 @@ begin
   Scale := 0;
   if  (SQLType <> SQL_VARYING) and (SQLType <> SQL_TEXT) then
     IBError(ibxeUnableTosetaTextType,[Index,Name,TSQLDataItem.GetSQLTypeName(SQLType)]);
-  if not CanChangeMetaData and (Length(aValue) > GetSize) then
+  if not CanChangeMetaData and (cardinal(Length(aValue)) > GetSize) then
     IBError(ibxeStringOverflow,[Length(aValue),DataLength]);
   SetSQLData(PByte(PAnsiChar(FVarString)),Length(aValue));
 end;
@@ -937,12 +936,12 @@ begin
      if st = '' then
      begin
        sBaseName := 'F_'; {do not localize}
-       j := 1; j_len := 1;
-       st := sBaseName + IntToStr(j);
+       j := 1;
+       st := sBaseName + AnsiString(IntToStr(j));
      end
      else
      begin
-       j := 0; j_len := 0;
+       j := 0;
        sBaseName := st;
      end;
 
@@ -951,7 +950,7 @@ begin
      while FindVarByName(st,Index-1) <> nil do
      begin
           Inc(j);
-          sExt := IntToStr(j);
+          sExt := AnsiString(IntToStr(j));
           j_len := Length(sExt);
           if j_len + Length(sBaseName) > 31 then
              st := system.Copy(sBaseName, 1, 31 - j_len) + sExt
@@ -977,11 +976,11 @@ begin
   case GetSQLDialect of
     1:
       if IncludeTime then
-        result := ShortDateFormat + ' ' + LongTimeFormat
+        result := AnsiString(ShortDateFormat + ' ' + LongTimeFormat)
       else
-        result := ShortDateFormat;
+        result := AnsiString(ShortDateFormat);
     3:
-      result := ShortDateFormat;
+      result := AnsiString(ShortDateFormat);
   end;
 end;
 
@@ -994,7 +993,7 @@ begin
   with FormatSettings do
   {$IFEND}
   {$IFEND}
-    Result := 'hh' + TimeSeparator + 'nn' + TimeSeparator + 'ss' + '.zzzz';;
+    Result := AnsiString('hh' + TimeSeparator + 'nn' + TimeSeparator + 'ss' + '.zzzz');;
 end;
 
 function TSQLDataItem.GetTimestampFormatStr: AnsiString;
@@ -1006,7 +1005,7 @@ begin
   with FormatSettings do
   {$IFEND}
   {$IFEND}
-    Result := ShortDateFormat + ' ' +  'hh' + TimeSeparator + 'nn' + TimeSeparator + 'ss' + '.zzzz';
+    Result := AnsiString(ShortDateFormat + ' ' +  'hh' + TimeSeparator + 'nn' + TimeSeparator + 'ss' + '.zzzz');
 end;
 
 procedure TSQLDataItem.SetAsInteger(AValue: Integer);
@@ -1194,7 +1193,7 @@ begin
       case SQLType of
         SQL_TEXT, SQL_VARYING: begin
           try
-            result := StrtoCurr(AsString);
+            result := StrtoCurr(string(AsString));
           except
             on E: Exception do IBError(ibxeInvalidDataConversion, [nil]);
           end;
@@ -1232,7 +1231,7 @@ begin
     case SQLType  of
       SQL_TEXT, SQL_VARYING: begin
         try
-          result := StrToInt64(AsString);
+          result := StrToInt64(string(AsString));
         except
           on E: Exception do IBError(ibxeInvalidDataConversion, [nil]);
         end;
@@ -1368,7 +1367,7 @@ begin
     case SQLType of
       SQL_TEXT, SQL_VARYING: begin
         try
-          result := StrToFloat(AsString);
+          result := StrToFloat(string(AsString));
         except
           on E: Exception do IBError(ibxeInvalidDataConversion, [nil]);
         end;
@@ -1420,7 +1419,7 @@ begin
     case SQLType of
       SQL_TEXT, SQL_VARYING: begin
         try
-          result := StrToInt(AsString);
+          result := StrToInt(string(AsString));
         except
           on E: Exception do IBError(ibxeInvalidDataConversion, [nil]);
         end;
@@ -1537,7 +1536,7 @@ begin
     cplen := UTF8CodepointSizeFull(p);
     Inc(p,cplen);
     Inc(Result,cplen);
-    if Result >= MaxDataLength then
+    if cardinal(Result) >= MaxDataLength then
     begin
       Result := MaxDataLength;
       Exit;
@@ -1561,9 +1560,9 @@ begin
     case SQLType of
       SQL_BOOLEAN:
         if AsBoolean then
-          Result := sTrue
+          Result := AnsiString(sTrue)
         else
-          Result := SFalse;
+          Result := AnsiString(SFalse);
 
       SQL_TEXT, SQL_VARYING:
       begin
@@ -1571,7 +1570,7 @@ begin
         if (SQLType = SQL_TEXT) then
         begin
           if GetCodePage = cp_utf8 then
-            str_len := GetStrLen(PAnsiChar(sz),GetSize div GetCharSetWidth,DataLength)
+            str_len := GetStrLen(PAnsiChar(sz),GetSize div cardinal(GetCharSetWidth),DataLength)
           else
             str_len := DataLength
         end
@@ -1583,7 +1582,7 @@ begin
       end;
 
       SQL_TYPE_DATE:
-        Result := DateToStr(GetAsDateTime);
+        Result := AnsiString(DateToStr(GetAsDateTime));
       SQL_TIMESTAMP:
         Result := FBFormatDateTime(GetTimestampFormatStr,GetAsDateTime);
       SQL_TYPE_TIME:
@@ -1621,24 +1620,24 @@ begin
 
       SQL_SHORT, SQL_LONG:
         if Scale = 0 then
-          result := IntToStr(AsLong)
+          result := AnsiString(IntToStr(AsLong))
         else if Scale >= (-4) then
-          result := CurrToStr(AsCurrency)
+          result := AnsiString(CurrToStr(AsCurrency))
         else
-          result := FloatToStr(AsDouble);
+          result := AnsiString(FloatToStr(AsDouble));
       SQL_INT64:
         if Scale = 0 then
-          result := IntToStr(AsInt64)
+          result := AnsiString(IntToStr(AsInt64))
         else if Scale >= (-4) then
-          result := CurrToStr(AsCurrency)
+          result := AnsiString(CurrToStr(AsCurrency))
         else
-          result := FloatToStr(AsDouble);
+          result := AnsiString(FloatToStr(AsDouble));
       SQL_DOUBLE, SQL_FLOAT, SQL_D_FLOAT:
-        result := FloatToStr(AsDouble);
+        result := AnsiString(FloatToStr(AsDouble));
 
       SQL_DEC16,
       SQL_DEC34:
-        result := BCDToStr(GetAsBCD);
+        result := AnsiString(BCDToStr(GetAsBCD));
 
       SQL_DEC_FIXED,
       SQL_INT128:
@@ -1650,7 +1649,6 @@ begin
 end;
 
 function TSQLDataItem.GetAsNumeric: IFBNumeric;
-var aValue: Int64;
 begin
   case SQLType of
    SQL_TEXT, SQL_VARYING:
@@ -1785,7 +1783,7 @@ begin
   SQL_DEC_FIXED,
   SQL_INT128:
       with FFirebirdClientAPI do
-        Result := StrToBCD(Int128ToStr(SQLData,scale));
+        Result := StrToBCD(string(Int128ToStr(SQLData,scale)));
   else
     if not CurrToBCD(GetAsCurrency,Result) then
       IBError(ibxeBadBCDConversion,[]);
@@ -2115,7 +2113,7 @@ begin
     varDate:
       AsDateTime := Value;
     varOleStr, varString {$if declared(varUString)}, varUString {$ifend}:
-      AsString := Value;
+      AsString := AnsiString(Value);
     varArray:
       IBError(ibxeNotSupported, [nil]);
     varByRef, varDispatch, varError, varUnknown, varVariant:
@@ -2211,7 +2209,7 @@ begin
 
     SQLType := SQL_INT128;
     DataLength := 16;
-    StrToInt128(scale,BcdToStr(aValue),SQLData);
+    StrToInt128(scale,AnsiString(BcdToStr(aValue)),SQLData);
   end
   else
     IBError(ibxeBCDOverflow,[BCDToStr(aValue)]);
@@ -2445,7 +2443,7 @@ begin
   if not IsNull then
   case SQLType of
     SQL_ARRAY:
-      result := SArray;
+      result := AnsiString(SArray);
     SQL_BLOB:
       Result := FIBXSQLVAR.GetAsBlob(AsQuad,nil).GetAsString;
     else
@@ -2478,10 +2476,10 @@ begin
   with FFirebirdClientAPI do
   case SQLTYPE of
   SQL_BOOLEAN:
-    if AnsiCompareText(Value,STrue) = 0 then
+    if AnsiCompareText(string(Value),STrue) = 0 then
       AsBoolean := true
     else
-    if AnsiCompareText(Value,SFalse) = 0 then
+    if AnsiCompareText(string(Value),SFalse) = 0 then
       AsBoolean := false
     else
       IBError(ibxeInvalidDataConversion,[nil]);
@@ -2518,7 +2516,7 @@ begin
   SQL_DEC16,
   SQL_DEC34,
   SQL_INT128:
-    if TryStrToBCD(Value,BCDValue) then
+    if TryStrToBCD(string(Value),BCDValue) then
       SetAsNumeric(BCDToNumeric(BCDValue))
     else
       DoSetString;
@@ -2532,19 +2530,19 @@ begin
       DoSetString;
 
   SQL_TIMESTAMP:
-      if TryStrToDateTime(Value,dt) then
+      if TryStrToDateTime(string(Value),dt) then
         SetAsDateTime(dt)
       else
         DoSetString;
 
   SQL_TYPE_DATE:
-      if TryStrToDateTime(Value,dt) then
+      if TryStrToDateTime(string(Value),dt) then
         SetAsDate(dt)
       else
         DoSetString;
 
   SQL_TYPE_TIME:
-      if TryStrToDateTime(Value,dt) then
+      if TryStrToDateTime(string(Value),dt) then
         SetAsTime(dt)
       else
         DoSetString;

@@ -617,7 +617,7 @@ begin
       Result := '''' + SQLSafeString(GetAsString) + '''';
 
     SQL_TYPE_DATE:
-      Result := '''' + SQLSafeString(FormatDateTime('yyyy-mm-dd',GetAsDateTime)) + '''';
+      Result := '''' + SQLSafeString(AnsiString(FormatDateTime('yyyy-mm-dd',GetAsDateTime))) + '''';
 
     SQL_TIMESTAMP:
       Result := '''' + SQLSafeString(FBFormatDateTime('yyyy-mm-dd hh:mm:ss.zzzz',GetAsDateTime)) + '''';
@@ -659,7 +659,7 @@ begin
     FStmt := Stmt;
     FInString := Stmt.GetProcessedSQLText;
     FIndex := 1;
-    Result := Trim(DoExecute);
+    Result := AnsiString(Trim(string(DoExecute)));
   finally
     Free;
   end;
@@ -676,7 +676,7 @@ begin
   with FormatSettings do
   {$IFEND}
   {$IFEND}
-  Result := ShortDateFormat + ' ' + LongTimeFormat + '.zzzz'
+  Result := AnsiString(ShortDateFormat + ' ' + LongTimeFormat + '.zzzz')
 end;
 
 procedure TFBJournaling.WriteJnlEntry(LogEntry: AnsiString);
@@ -735,14 +735,14 @@ begin
     FDoNotJournal := false;
   end;
   TPBText := Tr.getTPB.AsText;
-  LogEntry := Format(sTransStartJnl,[FBFormatDateTime(GetDateTimeFmt,Now),
+  LogEntry := AnsiString(Format(sTransStartJnl,[FBFormatDateTime(GetDateTimeFmt,Now),
                                      GetAttachment.GetAttachmentID,
                                      FSessionID,
                                      Tr.GetTransactionID,
                                      Length(Tr.TransactionName),
                                      Tr.TransactionName,
                                      Length(TPBText),TPBText,
-                                     ord(tr.GetDefaultCompletion)]);
+                                     ord(tr.GetDefaultCompletion)]));
   WriteJnlEntry(LogEntry);
 end;
 
@@ -755,33 +755,33 @@ begin
     case Completion of
     trRolledback:
       begin
-        LogEntry := Format(sTransRollbackJnl,[FBFormatDateTime(GetDateTimeFmt,Now),
+        LogEntry := AnsiString(Format(sTransRollbackJnl,[FBFormatDateTime(GetDateTimeFmt,Now),
                                               GetAttachment.GetAttachmentID,
-                                              FSessionID,TransactionID]);
+                                              FSessionID,TransactionID]));
         Result := true;
       end;
 
     trRollbackFailed:
       begin
-        LogEntry := Format(sTransRollbackFailJnl,[FBFormatDateTime(GetDateTimeFmt,Now),
+        LogEntry := AnsiString(Format(sTransRollbackFailJnl,[FBFormatDateTime(GetDateTimeFmt,Now),
                                               GetAttachment.GetAttachmentID,
-                                              FSessionID,TransactionID]);
+                                              FSessionID,TransactionID]));
         Result := true;
       end;
 
     trCommitted:
       begin
-        LogEntry := Format(sTransCommitJnl,[FBFormatDateTime(GetDateTimeFmt,Now),
+        LogEntry := AnsiString(Format(sTransCommitJnl,[FBFormatDateTime(GetDateTimeFmt,Now),
                                             GetAttachment.GetAttachmentID,
-                                            FSessionID,TransactionID]);
+                                            FSessionID,TransactionID]));
         Result := true;
       end;
 
     trCommitFailed:
       begin
-        LogEntry := Format(sTransCommitFailJnl,[FBFormatDateTime(GetDateTimeFmt,Now),
+        LogEntry := AnsiString(Format(sTransCommitFailJnl,[FBFormatDateTime(GetDateTimeFmt,Now),
                                             GetAttachment.GetAttachmentID,
-                                            FSessionID,TransactionID]);
+                                            FSessionID,TransactionID]));
         Result := true;
       end;
     end;
@@ -794,13 +794,13 @@ var LogEntry: AnsiString;
 begin
     case Action of
       TACommitRetaining:
-          LogEntry := Format(sTransCommitRetJnl,[FBFormatDateTime(GetDateTimeFmt,Now),
+          LogEntry := AnsiString(Format(sTransCommitRetJnl,[FBFormatDateTime(GetDateTimeFmt,Now),
                                   GetAttachment.GetAttachmentID,
-                                  FSessionID,Tr.GetTransactionID,OldTransactionID]);
+                                  FSessionID,Tr.GetTransactionID,OldTransactionID]));
       TARollbackRetaining:
-          LogEntry := Format(sTransRollbackRetJnl,[FBFormatDateTime(GetDateTimeFmt,Now),
+          LogEntry := AnsiString(Format(sTransRollbackRetJnl,[FBFormatDateTime(GetDateTimeFmt,Now),
                                       GetAttachment.GetAttachmentID,
-                                      FSessionID,Tr.GetTransactionID,OldTransactionID]);
+                                      FSessionID,Tr.GetTransactionID,OldTransactionID]));
     end;
     WriteJnlEntry(LogEntry);
 
@@ -818,22 +818,22 @@ var SQL: AnsiString;
     LogEntry: AnsiString;
 begin
   SQL := TQueryProcessor.Execute(Stmt);
-  LogEntry := Format(sQueryJournal,[FBFormatDateTime(GetDateTimeFmt,Now),
+  LogEntry := AnsiString(Format(sQueryJournal,[FBFormatDateTime(GetDateTimeFmt,Now),
                                       GetAttachment.GetAttachmentID,
                                       FSessionID,
                                       Stmt.GetTransaction.GetTransactionID,
-                                      Length(SQL),SQL]);
+                                      Length(SQL),SQL]));
   WriteJnlEntry(LogEntry);
 end;
 
 procedure TFBJournaling.ExecImmediateJnl(sql: AnsiString; tr: ITransaction);
 var LogEntry: AnsiString;
 begin
-  LogEntry := Format(sQueryJournal,[FBFormatDateTime(GetDateTimeFmt,Now),
+  LogEntry := AnsiString(Format(sQueryJournal,[FBFormatDateTime(GetDateTimeFmt,Now),
                                       GetAttachment.GetAttachmentID,
                                       FSessionID,
                                       tr.GetTransactionID,
-                                      Length(sql),sql]);
+                                      Length(sql),sql]));
   WriteJnlEntry(LogEntry);
 end;
 
@@ -869,10 +869,10 @@ function TFBJournaling.StartJournaling(aJournalLogFile: AnsiString;
   Options: TJournalOptions): integer;
 begin
   try
-    StartJournaling(TFileStream.Create(aJournalLogFile,fmCreate),Options);
+    Result := StartJournaling(TFileStream.Create(string(aJournalLogFile),fmCreate),Options);
     FOwnsJournal := true;
   finally
-    FJournalFilePath := aJournalLogFile;
+    FJournalFilePath := string(aJournalLogFile);
   end;
 end;
 
@@ -931,9 +931,9 @@ begin
       if ResultSet.FetchNext then
       begin
         FCharSetID := ResultSet[0].AsInteger;
-        FRemoteProtocol := Trim(ResultSet[1].AsString);
-        FAuthMethod := Trim(ResultSet[2].AsString);
-        FSecDatabase := Trim(ResultSet[3].AsString);
+        FRemoteProtocol := AnsiString(Trim(string(ResultSet[1].AsString)));
+        FAuthMethod := AnsiString(Trim(string(ResultSet[2].AsString)));
+        FSecDatabase := AnsiString(Trim(string(ResultSet[3].AsString)));
       end
     end
     else
@@ -946,7 +946,7 @@ begin
       if ResultSet.FetchNext then
       begin
         FCharSetID := ResultSet[0].AsInteger;
-        FRemoteProtocol := Trim(ResultSet[1].AsString);
+        FRemoteProtocol := AnsiString(Trim(string(ResultSet[1].AsString)));
       end
     end
     else
@@ -1142,11 +1142,11 @@ begin
       vtCurrency:
         SQLParams[i].AsDouble := params[i].VCurrency^;
       vtString     :
-        SQLParams[i].AsString := strpas(PChar(params[i].VString));
+        SQLParams[i].AsString := AnsiString(strpas(PChar(params[i].VString)));
       vtPChar      :
-        SQLParams[i].AsString := strpas(params[i].VPChar);
+        SQLParams[i].AsString := AnsiString(params[i].VPChar);
       vtAnsiString :
-        SQLParams[i].AsString := strpas(PAnsiChar(params[i].VAnsiString));
+        SQLParams[i].AsString := AnsiString(PAnsiChar(params[i].VAnsiString));
       vtVariant:
         SQLParams[i].AsVariant := params[i].VVariant^;
       vtWideChar:
@@ -1401,7 +1401,7 @@ var S: TStringList;
 begin
   S := TStringList.Create;
   try
-    S.Add(Event);
+    S.Add(string(Event));
     Result := GetEventHandler(S);
   finally
     S.Free;
@@ -1655,7 +1655,7 @@ var i: integer;
 begin
   Result := false;
   for i := Low(CharSetMap) to High(CharSetMap) do
-    if AnsiCompareText(CharSetMap[i].CharSetName, CharSetName) = 0 then
+    if AnsiCompareText(string(CharSetMap[i].CharSetName), string(CharSetName)) = 0 then
     begin
       CharSetID := CharSetMap[i].CharSetID;
       Result := true;
@@ -1663,7 +1663,7 @@ begin
     end;
 
     for i := 0 to Length(FUserCharSetMap) - 1 do
-      if AnsiCompareText(FUserCharSetMap[i].CharSetName, CharSetName) = 0 then
+      if AnsiCompareText(string(FUserCharSetMap[i].CharSetName), string(CharSetName)) = 0 then
       begin
         CharSetID := FUserCharSetMap[i].CharSetID;
         Result := true;
@@ -1734,7 +1734,7 @@ end;
 
 function TDPBItem.getParamTypeName: AnsiString;
 begin
-  Result := DPBPrefix + DPBConstantNames[getParamType];
+  Result := AnsiString(DPBPrefix + DPBConstantNames[getParamType]);
 end;
 
 {$IFNDEF FPC}
@@ -1756,7 +1756,7 @@ end;
 function TDPB.GetParamTypeName(ParamType: byte): Ansistring;
 begin
   if ParamType <= isc_dpb_last_dpb_constant then
-    Result := DPBConstantNames[ParamType]
+    Result := AnsiString(DPBConstantNames[ParamType])
   else
     Result := '';
 end;
@@ -1772,12 +1772,12 @@ function TDPB.LookupItemType(ParamTypeName: AnsiString): byte;
 var i: byte;
 begin
   Result := 0;
-  ParamTypeName := LowerCase(ParamTypeName);
-  if (Pos(DPBPrefix, ParamTypeName) = 1) then
+  ParamTypeName := AnsiString(LowerCase(string(ParamTypeName)));
+  if (Pos(DPBPrefix, string(ParamTypeName)) = 1) then
     Delete(ParamTypeName, 1, Length(DPBPrefix));
 
   for i := 1 to isc_dpb_last_dpb_constant do
-    if (ParamTypeName = DPBConstantNames[i]) then
+    if (string(ParamTypeName) = DPBConstantNames[i]) then
     begin
       Result := i;
       break;

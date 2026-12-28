@@ -409,6 +409,7 @@ end;
 
 function TOutputBlockItem.GetItem(index: integer): POutputBlockItemData;
 begin
+  Result := nil;
   if (index >= 0) and (index < Length(FItemData^.FSubItems)) then
     Result := FItemData^.FSubItems[index]
   else
@@ -479,6 +480,7 @@ end;
 function TOutputBlockItem.getAsInteger: int64;
 var len: integer;
 begin
+  Result := 0;
   with FItemData^ do
   case FDataType of
   dtIntegerFixed:
@@ -521,9 +523,9 @@ begin
   case FDataType of
   dtIntegerFixed,
   dtInteger:
-    Result := IntToStr(getAsInteger);
+    Result := AnsiString(IntToStr(getAsInteger));
   dtByte:
-    Result := IntToStr(getAsByte);
+    Result := AnsiString(IntToStr(getAsByte));
   dtString:
     begin
       len := byte((FBufPtr+1)^);
@@ -548,6 +550,7 @@ end;
 
 function TOutputBlockItem.getAsByte: byte;
 begin
+  Result := 0;
   with FItemData^ do
   if FDataType = dtByte then
     Result := byte((FBufPtr+2)^)
@@ -578,6 +581,7 @@ function TOutputBlockItem.getAsDateTime: TDateTime;
 var aDate: integer;
     aTime: integer;
 begin
+  Result := 0;
   with FItemData^, FFirebirdClientAPI do
   if FDataType = dtDateTime then
   begin
@@ -593,6 +597,7 @@ end;
 function TOutputBlockItem.CopyTo(stream: TStream; count: integer): integer;
 var len: integer;
 begin
+  Result := 0;
   if count < 0 then count := 0;
   with FItemData^ do
   begin
@@ -848,6 +853,7 @@ end;
 
 function TOutputBlock.GetItem(index: integer): POutputBlockItemData;
 begin
+  Result := nil;
   ParseBuffer;
   if (index >= 0) and (index < Length(FItems)) then
     Result := FItems[index]
@@ -925,7 +931,7 @@ begin
   for i := 0 to getBufSize - 1 do
   begin
     if byte(FBuffer[i]) = $FF then break;
-    if chr(FBuffer[i]) in [' '..'~'] then
+    if CharInSet(chr(FBuffer[i]), [' '..'~']) then
       write(chr(Buffer[i]))
     else
       write('.');
@@ -983,7 +989,7 @@ begin
     while (P < FBufPtr + FSize) do
     begin
       SetString(s,P+1,byte(P^),CP_ACP);
-      UserNames.Add(s);
+      UserNames.Add(string(s));
       P := P + Length(s) + 1;
     end;
   end
