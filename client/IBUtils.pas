@@ -807,8 +807,9 @@ function FBFormatDateTime(fmt: AnsiString; aDateTime: TDateTime): AnsiString;
 function FormatTimeZoneOffset(EffectiveTimeOffsetMins: integer): AnsiString;
 function DecodeTimeZoneOffset(TZOffset: AnsiString; var dstOffset: integer): boolean;
 function StripLeadingZeros(Value: AnsiString): AnsiString;
-function StringToHex(octetString: string; MaxLineLength: integer=0): string; overload;
-procedure StringToHex(octetString: string; TextOut: TStrings; MaxLineLength: integer=0); overload;
+{RawByteString avoids a conversion of the bytes to Unicode under Delphi}
+function StringToHex(octetString: RawByteString; MaxLineLength: integer=0): string; overload;
+procedure StringToHex(octetString: RawByteString; TextOut: TStrings; MaxLineLength: integer=0); overload;
 function PCharToAnsiString(buff: PAnsiChar; CodePage: TSystemCodePage): AnsiString; overload;
 function PCharToAnsiString(buff: PAnsiChar; CodePage: TSystemCodePage; str_len: integer): AnsiString; overload;
 procedure FixUTF8(var s: RawByteString);
@@ -1122,6 +1123,8 @@ begin
     Protocol := SchemeToProtocol(Match.Groups[1].Value);
     ServerName := Match.Groups[2].Value;
     PortNo := Match.Groups[3].Value;
+    if PortNo <> '' then
+      system.Delete(PortNo,1,1); {remove separator}
     DatabaseName := Match.Groups[4].Value;
     if ServerName = '' then
       DatabaseName := '/' + DatabaseName;
@@ -1151,6 +1154,8 @@ begin
           {Legacy TCP Format}
           ServerName := Match.Groups[1].Value;
           PortNo := Match.Groups[2].Value;
+          if PortNo <> '' then
+            system.Delete(PortNo,1,1); {remove separator}
           DatabaseName := Match.Groups[3].Value;
           Protocol := TCP;
         end
@@ -1163,6 +1168,8 @@ begin
             {Netbui}
             ServerName := Match.Groups[1].Value;
             PortNo := Match.Groups[2].Value;
+            if PortNo <> '' then
+              system.Delete(PortNo,1,1); {remove separator}
             DatabaseName := Match.Groups[3].Value;
             Protocol := NamedPipe
           end
@@ -1335,6 +1342,19 @@ begin
 
     sqltEOL:
       Result := Result + LineEnding;
+
+    {Text left over from an unterminated comment or literal (ends with #0). It is
+     returned with its opening delimiter, so that the server rejects it. Without the
+     delimiter the text would be executed as SQL.}
+    sqltEOF:
+      case TSQLTokeniser(self).FState of
+      stInComment:
+        Result := Result + '/*' + system.copy(TokenText,1,Length(TokenText)-1);
+      stSingleQuoted:
+        Result := Result + '''' + SQLSafeString(system.copy(TokenText,1,Length(TokenText)-1));
+      stDoubleQuoted:
+        Result := Result + '"' + system.copy(TokenText,1,Length(TokenText)-1);
+      end;
 
     else
       Result := Result + TokenText;
@@ -1705,7 +1725,8 @@ begin
     stInCommentLine:
       begin
         case Result of
-        sqltEOL:
+        {end of text also terminates the comment. sqltEOF is returned by the next call}
+        sqltEOL, sqltEOF:
           begin
             FState := stDefault;
             Result := sqltCommentLine;
@@ -1994,16 +2015,20 @@ begin
   Result := FormatDateTime(fmt,aDateTime);
 end;
 
+{The sign applies to both hours and minutes}
 function FormatTimeZoneOffset(EffectiveTimeOffsetMins: integer): AnsiString;
+var sign: string;
 begin
   if EffectiveTimeOffsetMins >= 0 then
-    Result := Format('+%.2d:%.2d',[EffectiveTimeOffsetMins div 60,abs(EffectiveTimeOffsetMins mod 60)])
+    sign := '+'
   else
-    Result := Format('%.2d:%.2d',[EffectiveTimeOffsetMins div 60,abs(EffectiveTimeOffsetMins mod 60)]);
+    sign := '-';
+  Result := Format('%s%.2d:%.2d',[sign,abs(EffectiveTimeOffsetMins) div 60,abs(EffectiveTimeOffsetMins) mod 60]);
 end;
 
 function DecodeTimeZoneOffset(TZOffset: AnsiString; var dstOffset: integer): boolean;
 var i: integer;
+    negative: boolean;
 begin
   Result := false;
   TZOffset := Trim(TZOffset);
@@ -2011,11 +2036,16 @@ begin
     if not (TZOffset[i] in ['0'..'9','-','+',':']) then Exit;
 
   Result := true;
+  negative := (Length(TZOffset) > 0) and (TZOffset[1] = '-');
+  if negative then
+    system.Delete(TZOffset,1,1);
   i := Pos(':',TZOffset);
   if i > 0 then
     dstOffset := StrToInt(copy(TZOffset,1,i-1)) * 60 + StrToInt(copy(TZOffset,i + 1))
   else
     dstOffset := StrToInt(TZOffset) * 60;
+  if negative then
+    dstOffset := -dstOffset;
 end;
 
 function StripLeadingZeros(Value: AnsiString): AnsiString;
@@ -2037,7 +2067,7 @@ begin
     end;
 end;
 
-function StringToHex(octetString: string; MaxLineLength: integer): string; overload;
+function StringToHex(octetString: RawByteString; MaxLineLength: integer): string; overload;
 
   function ToHex(aValue: byte): string;
   const
@@ -2072,7 +2102,7 @@ begin
   end;
 end;
 
-procedure StringToHex(octetString: string; TextOut: TStrings; MaxLineLength: integer); overload;
+procedure StringToHex(octetString: RawByteString; TextOut: TStrings; MaxLineLength: integer); overload;
 begin
     TextOut.Add(StringToHex(octetString,MaxLineLength));
 end;
